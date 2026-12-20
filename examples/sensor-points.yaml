@@ -1,0 +1,14 @@
+type: custom:ha-heating-curve-monitor-card
+title: Heating circuit 1
+outdoor_temperature: sensor.outdoor_temperature
+flow_temperature: sensor.heating_flow_temperature
+curve:
+  mode: sensor
+  points:
+    20: sensor.curve_at_20
+    10: sensor.curve_at_10
+    0: sensor.curve_at_0
+    -10: sensor.curve_at_minus_10
+    -20: sensor.curve_at_minus_20
+    -30: sensor.curve_at_minus_30
+show_summary: true
