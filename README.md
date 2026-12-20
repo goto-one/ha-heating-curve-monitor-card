@@ -2,6 +2,8 @@
 
 A lightweight, customizable heating curve and operating-point monitor for Home Assistant.
 
+**Version 1.4.1:** maintenance release for the HACS submission; card behavior and configuration are unchanged from 1.4.0. The existing configuration reference and screenshots remain valid.
+
 **Visual configuration · No template helpers · No additional custom card dependencies · Read-only**
 
 ![Live heating curve with theoretical slope family, target and actual operating points](docs/screenshots/01-heating-curve-live-dark.webp)
@@ -37,7 +39,7 @@ This repository is prepared for installation as a HACS Dashboard custom reposito
 
 1. Download `ha-heating-curve-monitor-card.js` from the repository or release.
 2. Copy it to the `www` directory of your Home Assistant configuration (usually `/config/www/`). If the directory is newly created, a one-time Home Assistant restart may be needed.
-3. In **Settings → Dashboards → Resources**, add `/local/ha-heating-curve-monitor-card.js?v=1.4.0` as a **JavaScript module**. The Resources menu may require advanced mode.
+3. In **Settings → Dashboards → Resources**, add `/local/ha-heating-curve-monitor-card.js?v=1.4.1` as a **JavaScript module**. The Resources menu may require advanced mode.
 4. Reload the browser and add the card. For YAML-based dashboards, use `type: custom:ha-heating-curve-monitor-card`.
 
 No edits to `configuration.yaml`, manually created template helpers, or separate custom integration are required for normal operation. Existing temperature entities must already be available in Home Assistant.

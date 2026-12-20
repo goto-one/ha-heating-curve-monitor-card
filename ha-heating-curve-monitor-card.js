@@ -1,7 +1,7 @@
-/* HA Heating Curve Monitor Card 1.4.0 | Standalone, read-only Home Assistant card. */
+/* HA Heating Curve Monitor Card 1.4.1 | Standalone, read-only Home Assistant card. */
 (() => {
   'use strict';
-  const VERSION = '1.4.0';
+  const VERSION = '1.4.1';
   const TYPE = 'ha-heating-curve-monitor-card';
   const EDITOR = `${TYPE}-editor`;
   const defaults = {

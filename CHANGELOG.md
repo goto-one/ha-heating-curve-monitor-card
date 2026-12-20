@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.1
+
+Maintenance release for the HACS default-catalog submission.
+
+- Bump the runtime version and refresh the installation documentation.
+- No functional changes to the card, editor, calculation models or configuration.
+- No backend integration or additional dependencies.
+
 ## 1.4.0
 
 First public-release candidate, based on the locally tested fourth prototype.
