@@ -26,7 +26,18 @@ with sync_playwright() as p:
     check(page.evaluate("!!customElements.get('ha-heating-curve-monitor-card') && !!customElements.get('ha-heating-curve-monitor-card-editor') && !customElements.get('ha-heating-curve-card') && !customElements.get('ha-heating-curve-card-editor') && window.customCards.length===1 && window.customCards[0].type==='ha-heating-curve-monitor-card' && window.customCards[0].name==='HA Heating Curve Monitor Card'"),'New card and editor registered, no legacy aliases')
     def data():
         return page.evaluate('''() => {const r=testCard.shadowRoot,s=r.querySelector('svg'),m=id=>s.querySelector('#'+id+'-marker'),a=m('actual'),t=m('target');return {svg:s.innerHTML,curve:s.querySelector('path[stroke="#ff5438"],path[stroke="#d93616"]')?.getAttribute('d'),a:a?.style.transform,t:t?.style.transform,actual:a?.getAttribute('visibility'),target:t?.getAttribute('visibility'),actualColor:a?.querySelector('circle')?.getAttribute('fill'),targetColor:t?.querySelector('circle')?.getAttribute('fill'),note:r.querySelector('.note').textContent,summary:r.querySelector('.summary').textContent,grid:s.querySelectorAll('line[opacity="0.08"]').length,labels:[...s.querySelectorAll('text')].map(e=>e.textContent),actualH:s.querySelector('#actual-guides [data-h]')?.getAttribute('visibility'),targetH:s.querySelector('#target-guides [data-h]')?.getAttribute('visibility'),bg:r.querySelector('ha-card').style.background,border:r.querySelector('ha-card').style.border};}''')
-    a=data();check(a['actual']=='visible' and a['target']=='visible','Both independent points visible');check(a['actualH']=='hidden' and a['targetH']=='visible','Default guide lines');check(a['grid']>0,'Subtle grid');check(all(x in a['labels'] for x in ['0,1','0,3','0,5','0,7','0,9','1,1','1,3']),'Seven labeled curves');check(a['bg']=='transparent','Transparent card default');check(a['actualColor']=='#4da3ff','Dark palette');check('Vorlauf Soll' in a['summary'] and 'Vorlauf Ist' in a['summary'],'Default flow values visible')
+    a=data()
+    check(a['actual']=='visible' and a['target']=='visible','Both independent points visible')
+    check(a['actualH']=='hidden' and a['targetH']=='visible','Default guide lines')
+    check(a['grid']>0,'Subtle grid')
+    check(all(x in a['labels'] for x in ['0,1','0,3','0,5','0,7','0,9','1,1','1,3']),'Seven labeled curves')
+    check(page.evaluate('''() => {
+        const style = getComputedStyle(testCard.shadowRoot.querySelector('ha-card'));
+        return ['transparent', 'rgba(0, 0, 0, 0)'].includes(style.backgroundColor)
+            && style.backgroundImage === 'none';
+    }'''), 'Transparent card default')
+    check(a['actualColor']=='#4da3ff','Dark palette')
+    check('Vorlauf Soll' in a['summary'] and 'Vorlauf Ist' in a['summary'],'Default flow values visible')
     page.evaluate("""() => {const y=40+(33-40)*3/10;testCard.hass={...testHass,states:{...testHass.states,'sensor.demo_flow':{state:String(y),attributes:{unit_of_measurement:'°C'}}}};}""");page.wait_for_timeout(450);check(page.evaluate("testCard.shadowRoot.querySelector('#target-marker circle').getAttribute('stroke')")=='#f4d35e' and page.evaluate("testCard.shadowRoot.querySelector('#target-marker circle').getAttribute('fill')")=='none','Both colors visible at matching Soll and Ist')
     page.evaluate("testCard.hass=testHass");page.wait_for_timeout(450);check(data()['targetColor']=='#f4d35e','Target restores solid fill when points separate')
     page.evaluate("""() => {testCard.hass={...testHass,states:{...testHass.states,'sensor.demo_flow':{state:'39.9',attributes:{unit_of_measurement:'°C'}}}};}""")
