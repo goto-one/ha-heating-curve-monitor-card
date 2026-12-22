@@ -4,7 +4,7 @@
  * Built into ha-heating-curve-monitor-card.js; see docs/ARCHITECTURE.md.
  */
 
-const VERSION = '1.4.2';
+const VERSION = '1.4.3';
 const TYPE = 'ha-heating-curve-monitor-card';
 const EDITOR = `${TYPE}-editor`;
 const DEFAULT_CONFIG = {

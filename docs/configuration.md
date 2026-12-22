@@ -1,4 +1,4 @@
-# Configuration reference — 1.4.2
+# Configuration reference — 1.4.3
 
 The visual editor is the recommended configuration method. YAML is optional and is documented here for advanced use. Start with one of the [examples](../examples/). The only registered card type is `custom:ha-heating-curve-monitor-card`.
 
@@ -167,4 +167,4 @@ These are visual reference lines, not constraints on the calculated model or ins
 
 Color values use `#RRGGBB`; empty values use the automatic palette. Line styles are `solid`, `dashed` and `dotted`. Grid and family opacities use 0–1; background, frame and shadow opacity use 0–100. The visual editor displays opacity as percentages.
 
-Temperature changes are processed from existing Home Assistant state updates; the additional display refresh does not request new measurements from the heating appliance. Motion is reduced when the operating system requests it. With a transparent background, match the chosen theme palette to the underlying dashboard; use `theme: auto` for normal operation.
+Temperature changes are processed from existing Home Assistant state updates; the additional display refresh does not request new measurements from the heating appliance. Motion is reduced when the operating system requests it. With a transparent background, match the chosen theme palette to the underlying dashboard; use `theme: auto` for normal operation. If custom colors override the palette, make sure the target/actual values, axis labels and curve-family labels remain legible on both light and dark backgrounds.

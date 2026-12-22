@@ -89,7 +89,6 @@
     "Zusätzliche Aktualisierung (s, 0 = aus)": "Zusätzliche Aktualisierung (s, 0 = aus)",
     "Standardfarben": "Standardfarben",
     "Theme-Farbe": "Theme-Farbe",
-    "Aktuelle Werte werden nur gelesen. Festwerte und Achsgrenzen sind in °C bzw. K.": "Aktuelle Werte werden nur gelesen. Festwerte und Achsgrenzen sind in °C bzw. K.",
     "Kennlinienfeld nur für berechnete Modelle.": "Kennlinienfeld nur für berechnete Modelle.",
     "Neue Stützpunkte müssen unterschiedliche Außentemperaturen besitzen.": "Neue Stützpunkte müssen unterschiedliche Außentemperaturen besitzen."
   },
@@ -183,7 +182,6 @@
     "Zusätzliche Aktualisierung (s, 0 = aus)": "Extra refresh (s, 0 = off)",
     "Standardfarben": "Default colors",
     "Theme-Farbe": "Theme color",
-    "Aktuelle Werte werden nur gelesen. Festwerte und Achsgrenzen sind in °C bzw. K.": "Live values are read only. Fixed values and axis limits use °C or K.",
     "Kennlinienfeld nur für berechnete Modelle.": "Curve family only for calculated models.",
     "Neue Stützpunkte müssen unterschiedliche Außentemperaturen besitzen.": "Curve points need distinct outdoor temperatures."
   },
@@ -277,7 +275,6 @@
     "Zusätzliche Aktualisierung (s, 0 = aus)": "Actualisation supplémentaire (s, 0 = arrêt)",
     "Standardfarben": "Couleurs par défaut",
     "Theme-Farbe": "Couleur du thème",
-    "Aktuelle Werte werden nur gelesen. Festwerte und Achsgrenzen sind in °C bzw. K.": "Les valeurs sont en lecture seule. Les constantes et limites sont en °C ou K.",
     "Kennlinienfeld nur für berechnete Modelle.": "Famille de courbes uniquement pour les modèles calculés.",
     "Neue Stützpunkte müssen unterschiedliche Außentemperaturen besitzen.": "Les points doivent avoir des températures extérieures distinctes."
   },
@@ -371,7 +368,6 @@
     "Zusätzliche Aktualisierung (s, 0 = aus)": "Actualización adicional (s, 0 = no)",
     "Standardfarben": "Colores predeterminados",
     "Theme-Farbe": "Color del tema",
-    "Aktuelle Werte werden nur gelesen. Festwerte und Achsgrenzen sind in °C bzw. K.": "Los valores son de solo lectura. Constantes y límites en °C o K.",
     "Kennlinienfeld nur für berechnete Modelle.": "Familia de curvas solo para modelos calculados.",
     "Neue Stützpunkte müssen unterschiedliche Außentemperaturen besitzen.": "Los puntos deben tener temperaturas exteriores distintas."
   },
@@ -465,7 +461,6 @@
     "Zusätzliche Aktualisierung (s, 0 = aus)": "Aggiornamento aggiuntivo (s, 0 = no)",
     "Standardfarben": "Colori predefiniti",
     "Theme-Farbe": "Colore tema",
-    "Aktuelle Werte werden nur gelesen. Festwerte und Achsgrenzen sind in °C bzw. K.": "Valori in sola lettura. Costanti e limiti in °C o K.",
     "Kennlinienfeld nur für berechnete Modelle.": "Famiglia di curve solo per modelli calcolati.",
     "Neue Stützpunkte müssen unterschiedliche Außentemperaturen besitzen.": "I punti devono avere temperature esterne distinte."
   }

@@ -144,7 +144,10 @@ function renderEditor(oEditor)
 		fnNumber('refresh_interval', 'Zusätzliche Aktualisierung (s, 0 = aus)', 0, 3600, 1)
 	].join(''));
 	oRoot.innerHTML = `<style>${EDITOR_CSS}</style>
-      <p class="hint">${escapeHtml(fnTranslate('Aktuelle Werte werden nur gelesen. Festwerte und Achsgrenzen sind in °C bzw. K.'))}</p>
+      <div class="editor-title">
+        <h3>Heating Curve Monitor Card</h3>
+        <span class="version">v${VERSION}</span>
+      </div>
       <datalist id="entity-list">${Object.keys(oEditor._oHass?.states || {}).filter(sEntityId => /^(sensor|number|input_number|climate)\./.test(sEntityId)).map(sEntityId => `<option value="${fnAttribute(sEntityId)}"></option>`).join('')}</datalist>
       ${sGeneralSection}
       ${sEntitiesSection}

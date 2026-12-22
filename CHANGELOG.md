@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.4.3
+
+Visual editor polish.
+
+- Display the card name and the installed version in a compact, theme-aware header, matching the Fuel Price Monitor Card layout.
+- Remove the introductory read-only/units hint; the configuration reference retains the units explanation.
+- Add browser regression coverage for the header, all five languages and narrow layouts.
+- Preserve the browser-independent transparency assertion from v1.4.2.
+- Refresh the English and German installation documentation and add matching real light/dark dashboard screenshots; label earlier editor examples in the gallery.
+
+No changes to the heating curve calculations, dashboard visualization, configuration or dependencies.
+
 ## 1.4.2
 
 Source-code and repository cleanup, without intended functional changes.

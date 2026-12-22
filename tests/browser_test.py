@@ -1,11 +1,13 @@
 from pathlib import Path
 import os
+import re
 import shutil
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[1]
 artifacts=Path(os.environ.get("SCREENSHOT_DIR", str(root/"tests"/"artifacts")))
 artifacts.mkdir(parents=True, exist_ok=True)
 checks=0
+expected_version = 'v' + re.search(r"^const VERSION = '([0-9.]+)';$", (root/'src'/'constants.js').read_text(encoding='utf-8'), re.MULTILINE).group(1)
 def check(condition,label):
     global checks
     assert condition,label
@@ -24,6 +26,44 @@ with sync_playwright() as p:
     page.set_content((root/'tests'/'demo.html').read_text().replace('<script src="../ha-heating-curve-monitor-card.js"></script>', '<script>'+ (root/'ha-heating-curve-monitor-card.js').read_text() +'</script>'))
     page.wait_for_timeout(500)
     check(page.evaluate("!!customElements.get('ha-heating-curve-monitor-card') && !!customElements.get('ha-heating-curve-monitor-card-editor') && !customElements.get('ha-heating-curve-card') && !customElements.get('ha-heating-curve-card-editor') && window.customCards.length===1 && window.customCards[0].type==='ha-heating-curve-monitor-card' && window.customCards[0].name==='HA Heating Curve Monitor Card'"),'New card and editor registered, no legacy aliases')
+    # The editor displays the actual loaded version, independently of locale and title settings.
+    def editor_header_fits():
+        return page.evaluate("""() => {
+            const header = testEditor.shadowRoot.querySelector('.editor-title');
+            const title = header.querySelector('h3').getBoundingClientRect();
+            const version = header.querySelector('.version').getBoundingClientRect();
+            const bounds = header.getBoundingClientRect();
+            return title.right <= version.left && version.right <= bounds.right + 1
+                && Math.abs((title.top + title.bottom) - (version.top + version.bottom)) < 2
+                && version.width > 0 && version.height > 0;
+        }""")
+    check(page.evaluate("""version => {
+        const root = testEditor.shadowRoot;
+        const header = root.querySelector('.editor-title');
+        return header.querySelector('h3').textContent === 'Heating Curve Monitor Card'
+            && header.querySelector('.version').textContent === version
+            && root.querySelector('.editor-title + #entity-list') !== null;
+    }""", expected_version), 'Editor name and loaded version displayed at top')
+    check(page.evaluate("""version => {
+        const config = structuredClone(testEditor._oRawConfig);
+        try {
+            return ['de', 'en', 'fr', 'es', 'it'].every(language => {
+                testEditor.setConfig({...config, language});
+                const root = testEditor.shadowRoot;
+                return root.querySelector('.editor-title .version').textContent === version
+                    && !root.querySelector('p.hint');
+            });
+        } finally {
+            testEditor.setConfig(config);
+        }
+    }""", expected_version), 'Editor header and removed introductory hint in all five languages')
+    check(editor_header_fits(), 'Editor header fits desktop layout')
+    check(page.evaluate("""() => {
+        const version = testEditor.shadowRoot.querySelector('.version');
+        return getComputedStyle(version).color === getComputedStyle(document.body).getPropertyValue('--secondary-text-color').trim()
+            || getComputedStyle(version).color === 'rgb(169, 188, 188)';
+    }"""), 'Editor version uses secondary dark theme text color')
+    page.locator('ha-heating-curve-monitor-card-editor').locator('.editor-title').screenshot(path=str(artifacts/'editor_header_dark.png'))
     def data():
         return page.evaluate('''() => {const r=testCard.shadowRoot,s=r.querySelector('svg'),m=id=>s.querySelector('#'+id+'-marker'),a=m('actual'),t=m('target');return {svg:s.innerHTML,curve:s.querySelector('path[stroke="#ff5438"],path[stroke="#d93616"]')?.getAttribute('d'),a:a?.style.transform,t:t?.style.transform,actual:a?.getAttribute('visibility'),target:t?.getAttribute('visibility'),actualColor:a?.querySelector('circle')?.getAttribute('fill'),targetColor:t?.querySelector('circle')?.getAttribute('fill'),note:r.querySelector('.note').textContent,summary:r.querySelector('.summary').textContent,grid:s.querySelectorAll('line[opacity="0.08"]').length,labels:[...s.querySelectorAll('text')].map(e=>e.textContent),actualH:s.querySelector('#actual-guides [data-h]')?.getAttribute('visibility'),targetH:s.querySelector('#target-guides [data-h]')?.getAttribute('visibility'),bg:r.querySelector('ha-card').style.background,border:r.querySelector('ha-card').style.border};}''')
     a=data()
@@ -57,6 +97,8 @@ with sync_playwright() as p:
     page.screenshot(path=str(artifacts/'heating_curve_monitor_140_dark.png'))
     page.click('#theme');page.wait_for_timeout(250);e=data();check(e['actualColor']=='#1268c4' and e['targetColor']=='#906000','Light palette switches dynamically')
     page.screenshot(path=str(artifacts/'heating_curve_monitor_140_light.png'))
+    check(page.evaluate("getComputedStyle(testEditor.shadowRoot.querySelector('.version')).color === 'rgb(91, 91, 91)'"), 'Editor version follows light theme text color')
+    page.locator('ha-heating-curve-monitor-card-editor').locator('.editor-title').screenshot(path=str(artifacts/'editor_header_light.png'))
     page.evaluate("""() => {const c={...testCard._oConfig,curve:{...testCard._oConfig.curve,slope_entity:'',slope:1.3},background_curves:{...testCard._oConfig.background_curves,above:5,below:5,step:.2}};testCard.setConfig(c);}""");page.wait_for_timeout(150)
     check(page.evaluate("testCard.shadowRoot.querySelectorAll('path[stroke-width=\"1\"][opacity=\"0.48\"]').length")==10,'Ten gray curves rendered')
     # Reproduce the fixed 0..80 C scale, slope 0.7 and five curves above/four below.
@@ -104,6 +146,7 @@ with sync_playwright() as p:
     page.evaluate("""() => {testCard.setConfig({title:'Manual',curve:{mode:'manual',points:{20:24,10:33,0:40,'-10':46,'-20':52,'-30':59}},outdoor_temperature:'sensor.demo_outdoor',flow_temperature:'sensor.demo_flow',language:'en',unit:'F',show_summary:true});}""");page.wait_for_timeout(200);g=data();check(g['actual']=='visible' and '°F' in g['summary'] and '0,7' not in g['labels'],'Manual mode and Fahrenheit display')
     page.evaluate("""() => {testCard.hass={...testHass,states:{...testHass.states,'sensor.demo_flow':{state:'unavailable'}}}}""");page.wait_for_timeout(200);check(data()['actual']=='hidden' and 'unavailable' in data()['note'],'Unavailable sensor handling')
     page.set_viewport_size({'width':390,'height':900});page.wait_for_timeout(350);check(page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'),'Responsive mobile width');page.screenshot(path=str(artifacts/'heating_curve_monitor_140_mobile.png'))
+    check(editor_header_fits(), 'Editor header fits mobile layout')
     check(not errors,'No browser runtime errors: '+str(errors))
     check(not network_requests, 'No HTTP(S) requests in the simulated dashboard: '+str(network_requests))
     print(f'{checks}/{checks} browser checks passed');browser.close()

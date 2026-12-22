@@ -1,6 +1,20 @@
-# Live Home Assistant screenshots — 1.4.0
+# Live Home Assistant screenshots
 
 Real screenshots from the author's Vitodens dashboard. Images are preserved in their original WebP format.
+
+## Light and dark dashboard comparison — 22 December 2026
+
+Both views show the same heating circuit, with outdoor temperature 5.9 °C, target flow 34.9 °C, actual flow 28.8 °C and deviation −6.1 K.
+
+| Light dashboard | Dark dashboard |
+| --- | --- |
+| ![Live heating curve on a light dashboard](12-heating-curve-live-light.webp) | ![Same live heating curve on a dark dashboard](13-heating-curve-live-dark.webp) |
+
+The appearance depends on the dashboard theme and individual card settings. With a light background, use a darker target color and axis text where necessary for readability. Automatic theme selection is recommended for typical configurations.
+
+## Earlier dashboard and editor examples — v1.4.0
+
+The following eleven screenshots document the original dashboard and configuration workflow. The editor layout remains broadly applicable, but these images predate the compact version header added in v1.4.3.
 
 | Screenshot | Description |
 | --- | --- |
