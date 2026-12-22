@@ -18,6 +18,8 @@ with sync_playwright() as p:
     browser=p.chromium.launch(**options)
     page=browser.new_page(viewport={'width':1150,'height':1000},device_scale_factor=1)
     errors=[]
+    network_requests=[]
+    page.on('request', lambda request: network_requests.append(request.url) if request.url.startswith(('http://', 'https://')) else None)
     page.on('pageerror',lambda e: errors.append(str(e)))
     page.set_content((root/'tests'/'demo.html').read_text().replace('<script src="../ha-heating-curve-monitor-card.js"></script>', '<script>'+ (root/'ha-heating-curve-monitor-card.js').read_text() +'</script>'))
     page.wait_for_timeout(500)
@@ -29,7 +31,7 @@ with sync_playwright() as p:
     page.evaluate("testCard.hass=testHass");page.wait_for_timeout(450);check(data()['targetColor']=='#f4d35e','Target restores solid fill when points separate')
     page.evaluate("""() => {testCard.hass={...testHass,states:{...testHass.states,'sensor.demo_flow':{state:'39.9',attributes:{unit_of_measurement:'°C'}}}};}""")
     page.wait_for_timeout(450)
-    check(page.evaluate("""() => {const svg=testCard.shadowRoot.querySelector('svg'),m=svg.querySelector('#actual-marker'),p=testCard._layout;const xy=new DOMMatrix(getComputedStyle(m).transform);return xy.e<p.px(0)&&Math.abs(xy.e-p.px(1/7))<.01&&Math.abs(xy.f-p.py(39.9))<.01&&xy.f>p.py(40);}"""),'39.9 marker left and below exact 40 degree anchor')
+    check(page.evaluate("""() => {const svg=testCard.shadowRoot.querySelector('svg'),m=svg.querySelector('#actual-marker'),p=testCard._oLayout;const xy=new DOMMatrix(getComputedStyle(m).transform);return xy.e<p.px(0)&&Math.abs(xy.e-p.px(1/7))<.01&&Math.abs(xy.f-p.py(39.9))<.01&&xy.f>p.py(40);}"""),'39.9 marker left and below exact 40 degree anchor')
     page.evaluate("testCard.hass=testHass");page.wait_for_timeout(450)
     a=data()
 
@@ -44,10 +46,10 @@ with sync_playwright() as p:
     page.screenshot(path=str(artifacts/'heating_curve_monitor_140_dark.png'))
     page.click('#theme');page.wait_for_timeout(250);e=data();check(e['actualColor']=='#1268c4' and e['targetColor']=='#906000','Light palette switches dynamically')
     page.screenshot(path=str(artifacts/'heating_curve_monitor_140_light.png'))
-    page.evaluate("""() => {const c={...testCard._c,curve:{...testCard._c.curve,slope_entity:'',slope:1.3},background_curves:{...testCard._c.background_curves,above:5,below:5,step:.2}};testCard.setConfig(c);}""");page.wait_for_timeout(150)
+    page.evaluate("""() => {const c={...testCard._oConfig,curve:{...testCard._oConfig.curve,slope_entity:'',slope:1.3},background_curves:{...testCard._oConfig.background_curves,above:5,below:5,step:.2}};testCard.setConfig(c);}""");page.wait_for_timeout(150)
     check(page.evaluate("testCard.shadowRoot.querySelectorAll('path[stroke-width=\"1\"][opacity=\"0.48\"]').length")==10,'Ten gray curves rendered')
     # Reproduce the fixed 0..80 C scale, slope 0.7 and five curves above/four below.
-    page.evaluate("""() => {testCard.setConfig({...testCard._c,theme:'dark',height:240,curve:{...testCard._c.curve,slope_entity:'',slope:.7},axes:{...testCard._c.axes,flow_auto:false,flow_min:0,flow_max:80},background_curves:{...testCard._c.background_curves,above:5,below:4,step:.2}});}""");page.wait_for_timeout(200)
+    page.evaluate("""() => {testCard.setConfig({...testCard._oConfig,theme:'dark',height:240,curve:{...testCard._oConfig.curve,slope_entity:'',slope:.7},axes:{...testCard._oConfig.axes,flow_auto:false,flow_min:0,flow_max:80},background_curves:{...testCard._oConfig.background_curves,above:5,below:4,step:.2}});}""");page.wait_for_timeout(200)
     def edge_labels():
         return page.evaluate("""() => [...testCard.shadowRoot.querySelectorAll('g[data-curve-slope]')].map(g=>({s:Number(g.dataset.curveSlope),edge:g.dataset.edge,x:Number(g.dataset.exitX),y:Number(g.dataset.exitY),color:g.querySelector('text').getAttribute('fill'),box:(()=>{const b=g.querySelector('text').getBBox();return {x:b.x,y:b.y,width:b.width,height:b.height};})()}))""")
     edges=edge_labels();check(len(edges)==9,'All nine visible curves have slope labels with fixed 80 C scale')
@@ -55,20 +57,20 @@ with sync_playwright() as p:
     check(any(x['s']==.7 and x['edge']=='right' and x['color']=='#ff5438' for x in edges),'Active curve label remains red at cold side')
     check(all(x['color']=='#a0a5a5' for x in edges if x['s']!=.7),'All other labels use family color')
     check(all(a['box']['x']+a['box']['width']<=b['box']['x']+.5 for a,b in zip(top,top[1:])),'Upper edge labels do not overlap')
-    page.evaluate("""() => {testCard.setConfig({...testCard._c,show_summary:true,show_parameters:false});document.getElementById('layout').style.display='block';document.getElementById('editor').style.display='none';document.querySelector('.controls').style.display='none';document.body.classList.remove('light');}""");page.wait_for_timeout(300)
+    page.evaluate("""() => {testCard.setConfig({...testCard._oConfig,show_summary:true,show_parameters:false});document.getElementById('layout').style.display='block';document.getElementById('editor').style.display='none';document.querySelector('.controls').style.display='none';document.body.classList.remove('light');}""");page.wait_for_timeout(300)
     page.locator('#card').screenshot(path=str(artifacts/'heating_curve_monitor_140_fixed80.png'))
-    page.evaluate("""() => {testCard.setConfig({...testCard._c,axes:{...testCard._c.axes,reverse:false}});}""");page.wait_for_timeout(200)
+    page.evaluate("""() => {testCard.setConfig({...testCard._oConfig,axes:{...testCard._oConfig.axes,reverse:false}});}""");page.wait_for_timeout(200)
     edges=edge_labels();check(any(x['s']==.7 and x['edge']=='left' for x in edges) and sum(x['edge']=='top' for x in edges)==3,'Reversed axis uses cold left edge and upper intersections')
-    page.evaluate("""() => {testCard.setConfig({...testCard._c,curve:{...testCard._c.curve,model:'linear',slope:1,level:-20,level_entity:''},axes:{...testCard._c.axes,reverse:true,flow_min:30,flow_max:80},background_curves:{...testCard._c.background_curves,above:0,below:5,step:.1}});}""");page.wait_for_timeout(200)
+    page.evaluate("""() => {testCard.setConfig({...testCard._oConfig,curve:{...testCard._oConfig.curve,model:'linear',slope:1,level:-20,level_entity:''},axes:{...testCard._oConfig.axes,reverse:true,flow_min:30,flow_max:80},background_curves:{...testCard._oConfig.background_curves,above:0,below:5,step:.1}});}""");page.wait_for_timeout(200)
     # A separate unusual linear case: with an outdoor domain warmer than room target,
     # the cold-side endpoint is below the visible range for steep negative offsets only if the curve decreases coldwards.
     # For normal positive slopes the lower clipping is on the warm side, so the label remains at the cold end.
     check(len(edge_labels())>0 and all(x['edge']=='right' or x['edge']=='top' for x in edge_labels()),'Warm-side lower clipping does not move cold-facing label')
-    page.evaluate("""() => {testCard.setConfig({...testCard._c,background_curves:{...testCard._c.background_curves,show_labels:false}});}""");page.wait_for_timeout(150);check(len(edge_labels())==0,'Existing label toggle hides all edge labels')
-    page.evaluate("""() => {testCard.setConfig({...testEditor._raw,curve:{...testEditor._raw.curve,slope_entity:'',slope:1.3},background_curves:{above:5,below:5,step:.2}});document.getElementById('layout').style.display='';document.getElementById('editor').style.display='';document.querySelector('.controls').style.display='';document.body.classList.add('light');}""");page.wait_for_timeout(200)
-    page.evaluate("""() => {testCard.setConfig({...testCard._c,background_curves:{...testCard._c.background_curves,above:0,below:0}})}""");page.wait_for_timeout(150)
+    page.evaluate("""() => {testCard.setConfig({...testCard._oConfig,background_curves:{...testCard._oConfig.background_curves,show_labels:false}});}""");page.wait_for_timeout(150);check(len(edge_labels())==0,'Existing label toggle hides all edge labels')
+    page.evaluate("""() => {testCard.setConfig({...testEditor._oRawConfig,curve:{...testEditor._oRawConfig.curve,slope_entity:'',slope:1.3},background_curves:{above:5,below:5,step:.2}});document.getElementById('layout').style.display='';document.getElementById('editor').style.display='';document.querySelector('.controls').style.display='';document.body.classList.add('light');}""");page.wait_for_timeout(200)
+    page.evaluate("""() => {testCard.setConfig({...testCard._oConfig,background_curves:{...testCard._oConfig.background_curves,above:0,below:0}})}""");page.wait_for_timeout(150)
     check(page.evaluate("testCard.shadowRoot.querySelectorAll('path[stroke-width=\"1\"][opacity=\"0.48\"]').length")==0,'Zero gray curves rendered')
-    page.evaluate("""() => {testCard.setConfig(testEditor._raw);const s=document.createElement('style');s.textContent='ha-card{border:3px solid red!important;box-shadow:none!important}';testCard.shadowRoot.append(s);}""");page.wait_for_timeout(150)
+    page.evaluate("""() => {testCard.setConfig(testEditor._oRawConfig);const s=document.createElement('style');s.textContent='ha-card{border:3px solid red!important;box-shadow:none!important}';testCard.shadowRoot.append(s);}""");page.wait_for_timeout(150)
     check(page.evaluate("getComputedStyle(testCard.shadowRoot.querySelector('ha-card')).borderTopWidth")=='1px','Configured frame wins over theme CSS')
     page.evaluate("""() => {const r=testEditor.shadowRoot,select=r.querySelector('[data-model]');select.value='linear';select.dispatchEvent(new Event('change'));}""");page.wait_for_timeout(200);f=data();check(e['curve']!=f['curve'],'Editor changes calculation model')
     page.evaluate("""() => {const r=testEditor.shadowRoot,el=r.querySelector('[data-path="grid.enabled"]');el.checked=false;el.dispatchEvent(new Event('change'));}""");page.wait_for_timeout(200);check(data()['grid']==0,'Editor grid toggle works')
@@ -92,4 +94,5 @@ with sync_playwright() as p:
     page.evaluate("""() => {testCard.hass={...testHass,states:{...testHass.states,'sensor.demo_flow':{state:'unavailable'}}}}""");page.wait_for_timeout(200);check(data()['actual']=='hidden' and 'unavailable' in data()['note'],'Unavailable sensor handling')
     page.set_viewport_size({'width':390,'height':900});page.wait_for_timeout(350);check(page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'),'Responsive mobile width');page.screenshot(path=str(artifacts/'heating_curve_monitor_140_mobile.png'))
     check(not errors,'No browser runtime errors: '+str(errors))
+    check(not network_requests, 'No HTTP(S) requests in the simulated dashboard: '+str(network_requests))
     print(f'{checks}/{checks} browser checks passed');browser.close()

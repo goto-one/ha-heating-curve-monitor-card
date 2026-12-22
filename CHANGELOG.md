@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.4.2
+
+Source-code and repository cleanup, without intended functional changes.
+
+- Split the runtime into 16 readable JavaScript source fragments, separate styles, HTML and translations.
+- Document functions and variable naming; preserve existing YAML keys and Home Assistant interfaces.
+- Generate the standalone HACS asset reproducibly with Python, without npm or runtime dependencies.
+- Retain all five languages and existing configuration defaults.
+- Add 179 exact regression scenarios captured from v1.4.1 alongside the original 65 engine tests.
+- Retain browser regression coverage and add automated tag-based release publishing.
+- Add architecture, coding style, contribution and release documentation.
+
+Existing installations require no migration.
+
 ## 1.4.1
 
 Maintenance release for the HACS default-catalog submission.

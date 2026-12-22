@@ -1,432 +1,3036 @@
-/* HA Heating Curve Monitor Card 1.4.1 | Standalone, read-only Home Assistant card. */
-(() => {
-  'use strict';
-  const VERSION = '1.4.1';
-  const TYPE = 'ha-heating-curve-monitor-card';
-  const EDITOR = `${TYPE}-editor`;
-  const defaults = {
-    type: `custom:${TYPE}`, title: '', language: 'auto', theme: 'auto', unit: 'auto',
-    outdoor_temperature: '', flow_temperature: '', height: 290, show_title: true,
-    show_summary: false, show_flow_values: true, show_parameters: false, title_font_size: 16, title_font_weight: 400, show_curve_points: true, show_curve_values: true,
-    curve: { mode: 'calculated', model: 'viessmann', slope: .7, level: 0, room_target: 20, slope_entity: '', level_entity: '', room_target_entity: '', points: {}, color: '', stroke_width: 2.8, point_size: 3.2, line_style: 'solid' },
-    axes: { outdoor_min: -30, outdoor_max: 20, reverse: true, x_step: 5, flow_auto: true, flow_min: 0, flow_max: 80, y_step: 10, text_color: '', show_titles: true },
-    background_curves: { enabled: true, above: 3, below: 3, step: .2, color: '', opacity: .48, stroke_width: 1, line_style: 'solid', show_labels: true, label_opacity: .85 },
-    grid: { enabled: true, horizontal: true, vertical: true, color: '', opacity: .08, stroke_width: 1, line_style: 'solid' },
-    target: { enabled: true, color: '', point_size: 5.5, horizontal: true, vertical: true, line_style: 'solid', stroke_width: 1.3 },
-    actual: { enabled: true, color: '', point_size: 5.5, horizontal: false, vertical: false, line_style: 'solid', stroke_width: 1.3 },
-    limits: { enabled: false, min: '', max: '', color: '', stroke_width: 1, line_style: 'dashed' },
-    animation: true, animation_ms: 350, refresh_interval: 60,
-    background_color: '', background_opacity: 0, border_color: '', border_opacity: 14, border_width: 1, border_radius: 14, show_shadow: true, shadow_color: '', shadow_opacity: '', shadow_blur: 6, shadow_spread: 0, shadow_x: 0, shadow_y: 0,
-  };
-  const palettes = {
-    light: { curve:'#d93616', target:'#906000', actual:'#1268c4', family:'#696969', grid:'#000000', axis:'#525252', limit:'#777777', background:'#ffffff', border:'#000000', shadow:'#000000', shadowOpacity:20 },
-    dark: { curve:'#ff5438', target:'#f4d35e', actual:'#4da3ff', family:'#a0a5a5', grid:'#ffffff', axis:'#b8b8b8', limit:'#a0a5a5', background:'#202529', border:'#ffffff', shadow:'#000000', shadowOpacity:100 },
-  };
-  const words = {
-    'Heizkennlinie':['Heating curve','Courbe de chauffe','Curva de calefacción','Curva di riscaldamento'],
-    'Außentemperatur':['Outdoor temperature','Température extérieure','Temperatura exterior','Temperatura esterna'],
-    'Vorlauftemperatur':['Flow temperature','Température de départ','Temperatura de impulsión','Temperatura di mandata'],
-    'Vorlauf Soll (Kennlinie)':['Curve flow target','Consigne de départ (courbe)','Consigna de impulsión (curva)','Mandata obiettivo (curva)'],
-    'Vorlauf Ist':['Actual flow','Départ réel','Impulsión real','Mandata reale'],
-    'Abweichung':['Deviation','Écart','Desviación','Scostamento'],
-    'Neigung':['Slope','Pente','Pendiente','Pendenza'], 'Niveau':['Level','Décalage','Desplazamiento','Livello'],
-    'Raum-Soll':['Room target','Consigne ambiante','Consigna ambiente','Obiettivo ambiente'],
-    'Sollpunkt':['Target point','Point de consigne','Punto objetivo','Punto obiettivo'], 'Istpunkt':['Actual point','Point réel','Punto real','Punto reale'],
-    'Keine gültige Heizkennlinie. Bitte Konfiguration und Entitäten prüfen.':['No valid curve. Check configuration and entities.','Courbe non valide. Vérifiez la configuration et les entités.','Curva no válida. Comprueba la configuración y las entidades.','Curva non valida. Controlla configurazione ed entità.'],
-    'Außentemperatur nicht verfügbar.':['Outdoor temperature unavailable.','Température extérieure indisponible.','Temperatura exterior no disponible.','Temperatura esterna non disponibile.'],
-    'Vorlauf Ist nicht verfügbar.':['Actual flow unavailable.','Départ réel indisponible.','Impulsión real no disponible.','Mandata reale non disponibile.'],
-    'Sollpunkt außerhalb des Diagramms.':['Target point outside chart.','Point de consigne hors graphique.','Punto objetivo fuera del gráfico.','Punto obiettivo fuori dal grafico.'],
-    'Istpunkt außerhalb der Kennlinie oder nicht eindeutig.':['Actual point outside curve or ambiguous.','Point réel hors courbe ou ambigu.','Punto real fuera de la curva o ambiguo.','Punto reale fuori curva o ambiguo.'],
-    'Istpunkt außerhalb des Diagramms.':['Actual point outside chart.','Point réel hors graphique.','Punto real fuera del gráfico.','Punto reale fuori dal grafico.'],
-    'Allgemein':['General','Général','General','Generale'], 'Titel':['Title','Titre','Título','Titolo'], 'Sprache':['Language','Langue','Idioma','Lingua'],
-    'Automatisch':['Automatic','Automatique','Automático','Automatico'], 'Hell':['Light','Clair','Claro','Chiaro'], 'Dunkel':['Dark','Sombre','Oscuro','Scuro'], 'Theme':['Theme','Thème','Tema','Tema'], 'Einheit':['Unit','Unité','Unidad','Unità'],
-    'Diagrammhöhe (px)':['Chart height (px)','Hauteur du graphique (px)','Altura del gráfico (px)','Altezza del grafico (px)'],
-    'Titel anzeigen':['Show title','Afficher le titre','Mostrar título','Mostra titolo'], 'Temperaturübersicht anzeigen':['Show temperature summary','Afficher le résumé des températures','Mostrar resumen de temperaturas','Mostra riepilogo temperature'], 'Heizparameter anzeigen':['Show heating parameters','Afficher les paramètres','Mostrar parámetros','Mostra parametri'],
-    'Entitäten und Berechnung':['Entities and calculation','Entités et calcul','Entidades y cálculo','Entità e calcolo'], 'Berechnungsmodell':['Calculation model','Modèle de calcul','Modelo de cálculo','Modello di calcolo'],
-    'Viessmann (Näherung)':['Viessmann (approximation)','Viessmann (approximation)','Viessmann (aproximación)','Viessmann (approssimazione)'], 'Linear (Universal)':['Linear (universal)','Linéaire (universel)','Lineal (universal)','Lineare (universale)'],
-    'Manuelle Stützpunkte':['Manual curve points','Points manuels','Puntos manuales','Punti manuali'], 'Sensorbasierte Stützpunkte':['Sensor-based curve points','Points issus de capteurs','Puntos de sensores','Punti da sensori'],
-    'Entität oder Festwert':['Entity or fixed value','Entité ou valeur fixe','Entidad o valor fijo','Entità o valore fisso'], 'Stützpunkte (Außen °C → Vorlauf °C oder Entität)':['Points (outdoor °C → flow °C or entity)','Points (extérieur °C → départ °C ou entité)','Puntos (exterior °C → impulsión °C o entidad)','Punti (esterna °C → mandata °C o entità)'], 'Stützpunkt hinzufügen':['Add point','Ajouter un point','Añadir punto','Aggiungi punto'], 'Entfernen':['Remove','Supprimer','Eliminar','Rimuovi'],
-    'Achsen':['Axes','Axes','Ejes','Assi'], 'Außen Minimum (°C)':['Outdoor minimum (°C)','Extérieur minimum (°C)','Exterior mínima (°C)','Esterna minima (°C)'], 'Außen Maximum (°C)':['Outdoor maximum (°C)','Extérieur maximum (°C)','Exterior máxima (°C)','Esterna massima (°C)'], 'Kalt rechts':['Cold on right','Froid à droite','Frío a la derecha','Freddo a destra'], 'X-Rasterabstand':['X tick spacing','Intervalle X','Intervalo X','Intervallo X'], 'Y-Rasterabstand':['Y tick spacing','Intervalle Y','Intervalo Y','Intervallo Y'], 'Automatische Y-Skalierung':['Automatic Y scale','Échelle Y automatique','Escala Y automática','Scala Y automatica'], 'Vorlauf Minimum (°C)':['Flow minimum (°C)','Départ minimum (°C)','Impulsión mínima (°C)','Mandata minima (°C)'], 'Vorlauf Maximum (°C)':['Flow maximum (°C)','Départ maximum (°C)','Impulsión máxima (°C)','Mandata massima (°C)'], 'Achsentitel anzeigen':['Show axis titles','Afficher titres des axes','Mostrar títulos de ejes','Mostra titoli assi'], 'Achsenfarbe':['Axis color','Couleur des axes','Color de ejes','Colore assi'],
-    'Aktive Kennlinie':['Active curve','Courbe active','Curva activa','Curva attiva'], 'Farbe':['Color','Couleur','Color','Colore'], 'Linienstärke':['Line width','Épaisseur','Grosor','Spessore'], 'Punktgröße':['Point size','Taille du point','Tamaño de punto','Dimensione punto'], 'Linienart':['Line style','Style de ligne','Estilo de línea','Stile linea'], 'Durchgezogen':['Solid','Continu','Continua','Continua'], 'Gestrichelt':['Dashed','Tirets','Discontinua','Tratteggiata'], 'Gepunktet':['Dotted','Pointillé','Punteada','Punteggiata'], 'Stützpunkte anzeigen':['Show curve points','Afficher les points','Mostrar puntos','Mostra punti'], 'Temperaturbeschriftungen anzeigen':['Show temperature labels','Afficher les températures','Mostrar temperaturas','Mostra temperature'],
-    'Kennlinienfeld':['Curve family','Famille de courbes','Familia de curvas','Famiglia di curve'], 'Anzeigen':['Show','Afficher','Mostrar','Mostra'], 'Kurven oberhalb':['Curves above','Courbes au-dessus','Curvas superiores','Curve sopra'], 'Kurven unterhalb':['Curves below','Courbes au-dessous','Curvas inferiores','Curve sotto'], 'Schrittweite der Neigung':['Slope step','Pas de pente','Paso de pendiente','Passo pendenza'], 'Deckkraft (%)':['Opacity (%)','Opacité (%)','Opacidad (%)','Opacità (%)'], 'Neigung am Diagrammrand beschriften':['Label slope at chart edge','Afficher la pente au bord du graphique','Mostrar pendiente en el borde del gráfico','Mostra pendenza sul bordo del grafico'],
-    'Gitter':['Grid','Grille','Cuadrícula','Griglia'], 'Horizontal':['Horizontal','Horizontal','Horizontal','Orizzontale'], 'Vertikal':['Vertical','Vertical','Vertical','Verticale'], 'Horizontale Hilfslinie':['Horizontal guide','Guide horizontal','Guía horizontal','Guida orizzontale'], 'Vertikale Hilfslinie':['Vertical guide','Guide vertical','Guía vertical','Guida verticale'],
-    'Vorlaufgrenzen':['Flow limits','Limites de départ','Límites de impulsión','Limiti mandata'], 'Minimum':['Minimum','Minimum','Mínimo','Minimo'], 'Maximum':['Maximum','Maximum','Máximo','Massimo'], 'Hintergrund und Rahmen':['Background and border','Fond et bordure','Fondo y borde','Sfondo e bordo'], 'Hintergrundfarbe':['Background color','Couleur de fond','Color de fondo','Colore sfondo'], 'Hintergrunddeckkraft (%)':['Background opacity (%)','Opacité du fond (%)','Opacidad de fondo (%)','Opacità sfondo (%)'], 'Rahmenfarbe':['Border color','Couleur de bordure','Color de borde','Colore bordo'], 'Rahmendeckkraft (%)':['Border opacity (%)','Opacité de bordure (%)','Opacidad de borde (%)','Opacità bordo (%)'], 'Rahmenstärke':['Border width','Épaisseur de bordure','Grosor de borde','Spessore bordo'], 'Eckenradius':['Corner radius','Rayon des coins','Radio de esquinas','Raggio angoli'], 'Schatten anzeigen':['Show shadow','Afficher ombre','Mostrar sombra','Mostra ombra'], 'Live-Verhalten':['Live behavior','Comportement en direct','Comportamiento en directo','Comportamento live'], 'Punktanimation':['Point animation','Animation du point','Animación del punto','Animazione del punto'], 'Animationsdauer (ms)':['Animation duration (ms)','Durée animation (ms)','Duración animación (ms)','Durata animazione (ms)'], 'Zusätzliche Aktualisierung (s, 0 = aus)':['Extra refresh (s, 0 = off)','Actualisation supplémentaire (s, 0 = arrêt)','Actualización adicional (s, 0 = no)','Aggiornamento aggiuntivo (s, 0 = no)'], 'Standardfarben':['Default colors','Couleurs par défaut','Colores predeterminados','Colori predefiniti'], 'Theme-Farbe':['Theme color','Couleur du thème','Color del tema','Colore tema'],
-    'Aktuelle Werte werden nur gelesen. Festwerte und Achsgrenzen sind in °C bzw. K.':['Live values are read only. Fixed values and axis limits use °C or K.','Les valeurs sont en lecture seule. Les constantes et limites sont en °C ou K.','Los valores son de solo lectura. Constantes y límites en °C o K.','Valori in sola lettura. Costanti e limiti in °C o K.'],
-    'Kennlinienfeld nur für berechnete Modelle.':['Curve family only for calculated models.','Famille de courbes uniquement pour les modèles calculés.','Familia de curvas solo para modelos calculados.','Famiglia di curve solo per modelli calcolati.'],
-    'Neue Stützpunkte müssen unterschiedliche Außentemperaturen besitzen.':['Curve points need distinct outdoor temperatures.','Les points doivent avoir des températures extérieures distinctes.','Los puntos deben tener temperaturas exteriores distintas.','I punti devono avere temperature esterne distinte.'],
-  };
-  Object.assign(words, {
-    'Vorlauf Soll':['Target flow','Consigne départ','Impulsión objetivo','Mandata obiettivo'],
-    'Soll- und Ist-Vorlauf anzeigen':['Show target and actual flow','Afficher départ cible et réel','Mostrar impulsión objetivo y real','Mostra mandata obiettivo e reale'],
-    'Außen und Abweichung anzeigen':['Show outdoor and deviation','Afficher extérieur et écart','Mostrar exterior y desviación','Mostra esterna e scostamento'],
-    'Entität (optional)':['Entity (optional)','Entité (facultative)','Entidad (opcional)','Entità (facoltativa)'],
-    'Festwert / Ersatzwert':['Fixed / fallback value','Valeur fixe / de secours','Valor fijo / de respaldo','Valore fisso / di riserva'],
-    'Entität hat Vorrang. Ein eingetragener Festwert wird bei fehlender oder ungültiger Entität als Ersatz verwendet. Ohne Ersatzwert wird keine falsche Kennlinie angezeigt.':['Entity takes precedence. An explicitly entered fixed value is used if the entity is missing or invalid. Without a fallback, no misleading curve is drawn.','L’entité est prioritaire. Une valeur fixe saisie est utilisée si l’entité manque ou est invalide. Sans valeur de secours, aucune courbe trompeuse n’est affichée.','La entidad tiene prioridad. Se usa el valor fijo introducido si falta la entidad o es inválida. Sin valor de respaldo no se muestra una curva incorrecta.','L’entità ha priorità. Il valore fisso inserito viene utilizzato se l’entità manca o non è valida. Senza riserva non si mostra una curva errata.'],
-    'Ersatzwert aktiv':['Fallback value active','Valeur de secours active','Valor de respaldo activo','Valore di riserva attivo'],
-    'Entität fehlt oder ist ungültig':['Entity missing or invalid','Entité manquante ou invalide','Entidad ausente o inválida','Entità mancante o non valida'],
-    'Leer = kein Ersatzwert':['Empty = no fallback','Vide = aucun secours','Vacío = sin respaldo','Vuoto = nessuna riserva'],
-    'Schriftgröße Titel (px)':['Title font size (px)','Taille du titre (px)','Tamaño del título (px)','Dimensione del titolo (px)'],
-    'Schriftgewicht Titel':['Title font weight','Graisse du titre','Peso del título','Peso del titolo'],
-    'Normal':['Normal','Normal','Normal','Normale'], 'Mittel':['Medium','Moyen','Medio','Medio'], 'Fett':['Bold','Gras','Negrita','Grassetto'],
-    'Schattenfarbe':['Shadow color','Couleur de l’ombre','Color de sombra','Colore ombra'],
-    'Schattendeckkraft (%)':['Shadow opacity (%)','Opacité de l’ombre (%)','Opacidad de sombra (%)','Opacità ombra (%)'],
-    'Schattenunschärfe (px)':['Shadow blur (px)','Flou de l’ombre (px)','Desenfoque (px)','Sfocatura ombra (px)'],
-    'Schattenausdehnung (px)':['Shadow spread (px)','Étendue de l’ombre (px)','Extensión de sombra (px)','Estensione ombra (px)'],
-    'Schatten X (px)':['Shadow X (px)','Ombre X (px)','Sombra X (px)','Ombra X (px)'],
-    'Schatten Y (px)':['Shadow Y (px)','Ombre Y (px)','Sombra Y (px)','Ombra Y (px)'],
-    'Leer = automatisch':['Empty = automatic','Vide = automatique','Vacío = automático','Vuoto = automatico'],
-    'Beschriftungsdeckkraft (%)':['Label opacity (%)','Opacité des libellés (%)','Opacidad de etiquetas (%)','Opacità etichette (%)'],
-    'Standard-Kartenstil':['Default card style','Style de carte par défaut','Estilo de tarjeta predeterminado','Stile scheda predefinito'],
-  });
-  const langs = ['de','en','fr','es','it'];
-  const lang = (h,c) => {const l=String(c?.language==='auto'?(h?.locale?.language||h?.language||'en'):(c?.language||'en')).toLowerCase().split(/[-_]/)[0]; return langs.includes(l)?l:'en';};
-  const t = (l,k) => l==='de'?k:(words[k]?.[langs.indexOf(l)-1]||k);
-  const esc = v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const finite = v => {if(typeof v==='number')return Number.isFinite(v)?v:null;if(typeof v!=='string'||!v.trim())return null;const n=Number(v.trim().replace(',','.'));return Number.isFinite(n)?n:null;};
-  const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
-  const num=(v,d,lo,hi)=>clamp(finite(v)??d,lo,hi);
-  const round=(n,p=6)=>Math.round(n*10**p)/10**p;
-  const copy=v=>JSON.parse(JSON.stringify(v));
-  const isObj=v=>v&&typeof v==='object'&&!Array.isArray(v);
-  const paramKeys=['slope','level','room_target'];
-  function normalizeParameterInputs(input={}) {
-    if(!isObj(input.curve))return input;
-    const curve={...input.curve};
-    for(const key of paramKeys){
-      const entityKey=`${key}_entity`;
-      if(typeof curve[entityKey]==='string'&&curve[entityKey].trim()){
-        curve[entityKey]=curve[entityKey].trim();
-        if(!Object.prototype.hasOwnProperty.call(curve,key))curve[key]='';
-      }
-    }
-    return {...input,curve};
-  }
-  function config(input={}) {
-    if(input.type!==undefined&&input.type!==`custom:${TYPE}`)throw new Error(`Unsupported card type: ${input.type}`);
-    input=normalizeParameterInputs(input);
-    const c={...copy(defaults),...input,type:`custom:${TYPE}`};
-    for (const k of ['curve','axes','background_curves','grid','target','actual','limits']) c[k]={...copy(defaults[k]),...(isObj(input[k])?input[k]:{})};
-    if(!['calculated','manual','sensor'].includes(c.curve.mode)) c.curve.mode='calculated';
-    if(!['linear','viessmann'].includes(c.curve.model)) c.curve.model='viessmann';
-    c.axes.outdoor_min=num(c.axes.outdoor_min,-30,-150,149);c.axes.outdoor_max=num(c.axes.outdoor_max,20,-149,150);
-    if(c.axes.outdoor_min>=c.axes.outdoor_max){c.axes.outdoor_min=-30;c.axes.outdoor_max=20;}
-    c.axes.flow_min=num(c.axes.flow_min,0,-100,299);c.axes.flow_max=num(c.axes.flow_max,80,-99,300);
-    if(c.axes.flow_min>=c.axes.flow_max){c.axes.flow_min=0;c.axes.flow_max=80;}
-    c.axes.x_step=num(c.axes.x_step,5,.1,100);c.axes.y_step=num(c.axes.y_step,10,.1,100);
-    c.height=num(c.height,290,180,800);c.refresh_interval=num(c.refresh_interval,60,0,3600);c.animation_ms=num(c.animation_ms,350,0,2000);
-    c.background_curves.above=Math.round(num(c.background_curves.above,3,0,5));c.background_curves.below=Math.round(num(c.background_curves.below,3,0,5));c.background_curves.step=num(c.background_curves.step,.2,.01,2);
-    for(const k of ['background_curves','grid'])c[k].opacity=num(c[k].opacity,defaults[k].opacity,0,1);
-    c.background_curves.label_opacity=num(c.background_curves.label_opacity,.85,0,1);
-    for(const k of ['curve','target','actual','limits','grid','background_curves']){c[k].stroke_width=num(c[k].stroke_width,defaults[k].stroke_width,.2,8);if('point_size'in c[k])c[k].point_size=num(c[k].point_size,defaults[k].point_size,1,16);if(!['solid','dashed','dotted'].includes(c[k].line_style))c[k].line_style='solid';}
-    for(const k of ['background_opacity','border_opacity'])c[k]=num(c[k],defaults[k],0,100);
-    c.border_width=num(c.border_width,defaults.border_width,0,8);c.border_radius=num(c.border_radius,defaults.border_radius,0,50);
-    c.shadow_opacity=finite(c.shadow_opacity)===null?'':num(c.shadow_opacity,100,0,100);
-    c.shadow_blur=num(c.shadow_blur,6,0,40);c.shadow_spread=num(c.shadow_spread,0,-10,20);c.shadow_x=num(c.shadow_x,0,-20,20);c.shadow_y=num(c.shadow_y,0,-20,20);
-    c.title_font_size=num(c.title_font_size,16,12,30);c.title_font_weight=[400,500,600,700].includes(Number(c.title_font_weight))?Number(c.title_font_weight):400;
-    return c;
-  }
-  function calculate(outdoor,slope,level,room,model='viessmann') {
-    const d=room-outdoor;
-    return room+level+slope*(model==='linear'?d:1.4347*d-.021*d*d+.0002479*d*d*d);
-  }
-  // ViCare display convention: whole-degree flow values at fixed 10°C outdoor anchors.
-  // Interpolation is never rounded; the raw polynomial remains available for reference.
-  function displayCurveValue(x,slope,level,room,model='viessmann') {
-    if(model==='linear')return calculate(x,slope,level,room,model);
-    const a=Math.floor(x/10)*10,b=a+10;
-    const ya=Math.round(calculate(a,slope,level,room,model)),yb=Math.round(calculate(b,slope,level,room,model));
-    return ya+(yb-ya)*(x-a)/10;
-  }
-  function calculatedPoints(lo,hi,slope,level,room,model='viessmann') {
-    if(hi<=lo)return [];
-    const xs=[lo];
-    for(let x=Math.floor(lo/10)*10+10;x<hi;x+=10)xs.push(x);
-    xs.push(hi);
-    return xs.map(x=>({x,y:displayCurveValue(x,slope,level,room,model)}));
-  }
-  const toC=(n,unit,delta=false)=>/^(°?F|fahrenheit)$/i.test(String(unit||'').trim())?(n-(delta?0:32))*5/9:n;
-  const fromC=(n,unit,delta=false)=>unit==='F'?n*9/5+(delta?0:32):n;
-  function resolve(h,ref,kind='temp') {
-    const fixed=finite(ref);if(fixed!==null)return fixed;
-    if(typeof ref!=='string'||!ref.trim())return null;
-    const state=h?.states?.[ref.trim()];const n=finite(state?.state);
-    return n===null?null:kind==='slope'?n:toC(n,state?.attributes?.unit_of_measurement,kind==='delta');
-  }
-  function normalizePoints(raw,h) {
-    const entries=Array.isArray(raw)?raw.map(p=>[p?.outdoor,p?.flow]):Object.entries(isObj(raw)?raw:{});
-    const arr=entries.map(([x,y])=>({x:finite(x),y:resolve(h,y)})).sort((a,b)=>(a.x??0)-(b.x??0));
-    if(arr.length<2||arr.some(p=>p.x===null||p.y===null)||arr.some((p,i)=>i&&p.x===arr[i-1].x))return null;
-    return arr;
-  }
-  function interpolate(points,x) {
-    if(!points||x<points[0].x||x>points.at(-1).x)return null;
-    for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i];if(x<=b.x)return a.y+(b.y-a.y)*(x-a.x)/(b.x-a.x);}
-    return null;
-  }
-  function inversePoints(points,y) {
-    if(!points)return null;const hits=[];const eps=1e-8;
-    for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i];if(Math.abs(a.y-b.y)<eps){if(Math.abs(y-a.y)<eps)return null;continue;}if(y>=Math.min(a.y,b.y)-eps&&y<=Math.max(a.y,b.y)+eps){const x=a.x+(b.x-a.x)*(y-a.y)/(b.y-a.y);if(!hits.some(v=>Math.abs(v-x)<eps))hits.push(x);}}
-    return hits.length===1?hits[0]:null;
-  }
-  function inverseCalculated(fn,y,lo,hi) {
-    const a=fn(lo),b=fn(hi);if(!Number.isFinite(a)||!Number.isFinite(b)||Math.abs(a-b)<1e-9||y<Math.min(a,b)-1e-8||y>Math.max(a,b)+1e-8)return null;
-    const increasing=b>a;
-    for(let i=0;i<55;i++){const m=(lo+hi)/2;if((fn(m)<y)===increasing)lo=m;else hi=m;}
-    return (lo+hi)/2;
-  }
-  function familySlopes(active,settings) {
-    const result=[];for(let i=-settings.below;i<=settings.above;i++){if(!i)continue;const s=round(active+i*settings.step);if(s>=.1&&s<=10)result.push(s);}return result;
-  }
-  // Find the cold-facing end of the actually visible polyline, not a projected endpoint.
-  // Calculated points are ordered by increasing outdoor temperature (cold to warm).
-  function curveExit(points,xmin,xmax,ymin,ymax) {
-    const eps=1e-8;
-    for(let i=1;i<points.length;i++){
-      const a=points[i-1],b=points[i];
-      if(![...a,...b].every(Number.isFinite))continue;
-      let lo=0,hi=1;
-      for(const [v,d,min,max] of [[a[0],b[0]-a[0],xmin,xmax],[a[1],b[1]-a[1],ymin,ymax]]){
-        if(Math.abs(d)<eps){if(v<min-eps||v>max+eps){lo=1;hi=0;break;}continue;}
-        const t1=(min-v)/d,t2=(max-v)/d;
-        lo=Math.max(lo,Math.min(t1,t2));hi=Math.min(hi,Math.max(t1,t2));
-      }
-      if(hi-lo<eps)continue; // Ignore an isolated touch of the plot boundary.
-      const x=Math.max(xmin,Math.min(xmax,a[0]+lo*(b[0]-a[0]))),y=Math.max(ymin,Math.min(ymax,a[1]+lo*(b[1]-a[1])));
-      const edge=Math.abs(x-xmin)<eps?'cold':Math.abs(y-ymax)<eps?'top':Math.abs(y-ymin)<eps?'bottom':Math.abs(x-xmax)<eps?'warm':null;
-      if(edge)return {x,y,edge};
-    }
-    return null;
-  }
-  // Distribute crowded labels along an edge. Their leader lines stay attached to the exact intersections.
-  function spaceLabels(items,min,max,gap) {
-    if(!items.length)return [];
-    const sorted=items.slice().sort((a,b)=>a.pos-b.pos);
-    if(max<min)min=max=(min+max)/2;
-    const sep=sorted.length>1?Math.min(gap,(max-min)/(sorted.length-1)):0;
-    let last=min-sep;
-    for(const p of sorted){p.labelPos=Math.max(min,Math.min(max,p.pos),last+sep);last=p.labelPos;}
-    if(last>max){sorted.at(-1).labelPos=max;for(let i=sorted.length-2;i>=0;i--)sorted[i].labelPos=Math.min(sorted[i].labelPos,sorted[i+1].labelPos-sep);}
-    return sorted;
-  }
-  function resolveParameter(c,h,key,kind){
-    const valid=v=>v!==null&&(kind!=='slope'||(v>=0&&v<=10));
-    const entity=c.curve[`${key}_entity`];
-    const fixed=finite(c.curve[key]);
-    if(entity){const state=typeof entity==='string'?h?.states?.[entity.trim()]:null;const n=finite(state?.state);const live=n===null?null:kind==='slope'?n:toC(n,state?.attributes?.unit_of_measurement,kind==='delta');if(valid(live))return {value:live,fallback:false};return {value:valid(fixed)?fixed:null,fallback:valid(fixed)};}
-    return {value:valid(fixed)?fixed:null,fallback:false};
-  }
-  function buildModel(c,h) {
-    if(c.curve.mode==='calculated'){
-      const ps=[resolveParameter(c,h,'slope','slope'),resolveParameter(c,h,'level','delta'),resolveParameter(c,h,'room_target','temp')];
-      const [slope,level,room]=ps.map(p=>p.value);
-      if(slope===null||level===null||room===null)return null;
-      const fallbacks=paramKeys.filter((_,i)=>ps[i].fallback);
-      const lo=c.axes.outdoor_min,hi=c.axes.outdoor_max;
-      const points=calculatedPoints(lo,hi,slope,level,room,c.curve.model);
-      const fn=x=>displayCurveValue(x,slope,level,room,c.curve.model);
-      return {slope,level,room,fallbacks,fn,lo,hi,points,inverse:y=>inversePoints(points,y)};
-    }
-    const points=normalizePoints(c.curve.points,h);if(!points)return null;
-    const fn=x=>interpolate(points,x);
-    return {points,fn,lo:Math.max(c.axes.outdoor_min,points[0].x),hi:Math.min(c.axes.outdoor_max,points.at(-1).x),inverse:y=>inversePoints(points,y)};
-  }
-  if(typeof module!=='undefined'&&module.exports)module.exports={config,calculate,displayCurveValue,calculatedPoints,resolve,resolveParameter,normalizePoints,interpolate,inversePoints,inverseCalculated,familySlopes,curveExit,spaceLabels,buildModel,toC,fromC};
-  if(typeof customElements==='undefined'||typeof HTMLElement==='undefined')return;
-  const validColor=(v,d)=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v)?v:d;
-  const dash=s=>s==='dashed'?'5 4':s==='dotted'?'1 4':'none';
-  const unit=(h,c)=>c.unit==='F'||c.unit==='C'?c.unit:/F/i.test(h?.config?.unit_system?.temperature||'')?'F':'C';
-  const ticks=(min,max,step)=>{const s=Math.max(step,(max-min)/80);const r=[];for(let i=Math.ceil((min-1e-8)/s);i*s<=max+1e-8&&r.length<85;i++)r.push(round(i*s));return r;};
-  const format=(n,l,dec=1)=>n===null||!Number.isFinite(n)?'—':new Intl.NumberFormat(l,{maximumFractionDigits:dec,minimumFractionDigits:dec}).format(Math.abs(n)<1e-8?0:n);
-  const fmtTick=(n,l)=>n===null||!Number.isFinite(n)?'—':new Intl.NumberFormat(l,{maximumFractionDigits:2}).format(Math.abs(n)<1e-8?0:n);
-  const displayTemp=(n,u,l,dec=1)=>n===null?'—':`${format(fromC(n,u),l,dec)} °${u}`;
-  const displayDelta=(n,u,l)=>n===null?'—':`${n>0?'+':''}${format(fromC(n,u,true),l,1)} ${u==='F'?'°F':'K'}`;
-  function rgb(v) {const m=String(v||'').match(/rgba?\(\s*([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)(?:\s*[,/]\s*([\d.]+))?\s*\)/i);if(m)return [+m[1],+m[2],+m[3],m[4]===undefined?1:+m[4]];if(/^#[0-9a-f]{6}$/i.test(v))return [parseInt(v.slice(1,3),16),parseInt(v.slice(3,5),16),parseInt(v.slice(5,7),16),1];return null;}
-  const alphaColor=(hex,percent)=>{const c=rgb(hex);return `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${clamp(percent,0,100)/100})`;};
-  const luminance=r=>r.slice(0,3).map(v=>{const c=v/255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4;}).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
-  function themeFor(el,c,h){if(c.theme==='dark'||c.theme==='light')return c.theme;const explicit=c.background_color&&c.background_opacity>=80?rgb(c.background_color):null;if(explicit)return luminance(explicit)<.35?'dark':'light';if(typeof h?.themes?.darkMode==='boolean')return h.themes.darkMode?'dark':'light';const card=el.shadowRoot?.querySelector('ha-card');const style=getComputedStyle(card||el);const text=rgb(style.color);const bg=rgb(style.getPropertyValue('--ha-card-background').trim())||rgb(style.getPropertyValue('--card-background-color').trim());if(bg&&bg[3]>.8)return luminance(bg)<.35?'dark':'light';if(text)return luminance(text)>.55?'dark':'light';return matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}
-  const svgLine=(x1,y1,x2,y2,color,width=1,opacity=1,style='solid')=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="${width}" opacity="${opacity}" stroke-dasharray="${dash(style)}" stroke-linecap="round"/>`;
-  class HeatingCurveMonitorCard extends HTMLElement {
-    constructor(){super();this.attachShadow({mode:'open'});this._c=config();this._w=420;this._sig='';this._timer=null;this._h=null;this._layout=null;this._renderFrame=0;
-      this.shadowRoot.innerHTML=`<style>:host{display:block;min-width:0}ha-card{display:block;overflow:hidden;padding:0;box-sizing:border-box} .wrap{padding:12px 12px 7px;min-width:0}.title{font-size:var(--hc-title-size,16px);font-weight:var(--hc-title-weight,400);line-height:1.35;margin:0 3px 4px;overflow-wrap:anywhere}.chart{width:100%;display:block;overflow:hidden}svg{display:block;width:100%;overflow:hidden;font-family:inherit}.readouts{display:flex;flex-wrap:wrap;gap:0 12px}.values{display:flex;flex:1 1 220px;min-width:0;flex-wrap:wrap;gap:6px 12px;justify-content:space-around;text-align:center;padding:5px 2px 6px}.summary.expanded{flex-basis:300px}.values[hidden],.title[hidden],.note[hidden]{display:none}.value{min-width:64px;flex:1}.value small{display:block;font-size:11px;opacity:.88;line-height:1.3}.value.live small{opacity:1;font-weight:500}.value.live strong{font-variant-numeric:tabular-nums}.value strong{display:block;font-size:16px;font-weight:600;white-space:nowrap;line-height:1.4}.note{font-size:11px;opacity:.85;line-height:1.4;padding:3px 3px 6px}.marker{will-change:transform}.marker[visibility=hidden]{transition:none!important}@media(prefers-reduced-motion:reduce){.marker{transition:none!important}}</style><ha-card><div class="wrap"><div class="title"></div><div class="chart"><svg role="img" xmlns="http://www.w3.org/2000/svg"></svg></div><div class="readouts"><div class="values summary" hidden></div><div class="values parameters" hidden></div></div><div class="note" hidden aria-live="polite"></div></div></ha-card>`;
-    }
-    static getConfigElement(){return document.createElement(EDITOR);}
-    static getStubConfig(){return {type:`custom:${TYPE}`,curve:{mode:'calculated',model:'viessmann',slope:.7,level:4,room_target:20}};}
-    getCardSize(){return Math.ceil((this._c.height+55+((this._c.show_flow_values||this._c.show_summary)?46:0)+(this._c.show_parameters?46:0))/50);}
-    getGridOptions(){return {columns:12,min_columns:6,min_rows:3};}
-    setConfig(input){if(!isObj(input))throw new Error('Invalid card configuration');this._c=config(input);this._sig='';this._setupTimer();this._schedule();}
-    set hass(h){this._h=h;this._schedule();}
-    connectedCallback(){this._ro=new ResizeObserver(entries=>{const w=Math.round(entries[0].contentRect.width);if(w>0&&w!==this._w){this._w=w;this._sig='';this._schedule();}});this._ro.observe(this.shadowRoot.querySelector('.chart'));this._setupTimer();this._schedule();}
-    disconnectedCallback(){this._ro?.disconnect();for(const marker of this.shadowRoot.querySelectorAll('.marker'))cancelAnimationFrame(marker._frame||0);this._sig='';clearInterval(this._timer);this._timer=null;cancelAnimationFrame(this._renderFrame);this._renderFrame=0;}
-    _setupTimer(){clearInterval(this._timer);this._timer=null;if(this.isConnected&&this._c.refresh_interval>0)this._timer=setInterval(()=>this._schedule(),Math.max(1,this._c.refresh_interval)*1000);}
-    _schedule(){if(!this.isConnected||this._renderFrame)return;this._renderFrame=requestAnimationFrame(()=>{this._renderFrame=0;this._render();});}
-    _render(){const c=this._c,h=this._h,l=lang(h,c),u=unit(h,c),th=themeFor(this,c,h),pal=palettes[th],col={curve:validColor(c.curve.color,pal.curve),target:validColor(c.target.color,pal.target),actual:validColor(c.actual.color,pal.actual),family:validColor(c.background_curves.color,pal.family),grid:validColor(c.grid.color,pal.grid),axis:validColor(c.axes.text_color,pal.axis),limit:validColor(c.limits.color,pal.limit)};
-      const card=this.shadowRoot.querySelector('ha-card');const bg=validColor(c.background_color,'');const border=validColor(c.border_color,pal.border);
-      const background=c.background_opacity===0?'transparent':c.background_opacity===100?(bg||'var(--ha-card-background,var(--card-background-color,'+pal.background+'))'):`color-mix(in srgb, ${bg||'var(--ha-card-background,var(--card-background-color,'+pal.background+'))'} ${c.background_opacity}%, transparent)`;card.style.setProperty('background',background,'important');
-      const shadow=validColor(c.shadow_color,pal.shadow),opacity=c.shadow_opacity===''?pal.shadowOpacity:c.shadow_opacity;
-      // Set HA's native card variables as well as direct styles to avoid theme defaults winning.
-      // Explicit RGBA also avoids color-mix differences in older WebViews.
-      const frameColor=alphaColor(border,c.border_opacity),frame=c.border_width?`${c.border_width}px solid ${frameColor}`:'none';
-      const shadowStyle=c.show_shadow?`${c.shadow_x}px ${c.shadow_y}px ${c.shadow_blur}px ${c.shadow_spread}px ${alphaColor(shadow,opacity)}`:'none';
-      card.style.setProperty('--ha-card-border-color',frameColor);card.style.setProperty('--ha-card-border-width',`${c.border_width}px`);card.style.setProperty('--ha-card-border-radius',`${c.border_radius}px`);card.style.setProperty('--ha-card-box-shadow',shadowStyle);
-      card.style.setProperty('border',frame,'important');card.style.setProperty('border-radius',`${c.border_radius}px`,'important');card.style.setProperty('box-shadow',shadowStyle,'important');
-      card.style.setProperty('--hc-title-size',`${c.title_font_size}px`);card.style.setProperty('--hc-title-weight',String(c.title_font_weight));
-      const title=this.shadowRoot.querySelector('.title');title.hidden=!c.show_title;const label=c.title||t(l,'Heizkennlinie');if(title.textContent!==label)title.textContent=label;
-      const m=buildModel(c,h),out=resolve(h,c.outdoor_temperature),act=resolve(h,c.flow_temperature),target=m&&out!==null?m.fn(out):null;
-      const lim=[resolve(h,c.limits.min),resolve(h,c.limits.max)];const sig=JSON.stringify([this._w,c,l,u,th,col,m?.slope,m?.level,m?.room,m?.points,lim]);
-      if(sig!==this._sig){this._sig=sig;this._static(m,c,l,u,col,lim);}
-      this._live(m,c,l,u,col,out,act,target);
-    }
-    _static(m,c,l,u,col,lim){const svg=this.shadowRoot.querySelector('svg'),w=Math.max(260,this._w),height=c.height,small=w<365,xmin=c.axes.outdoor_min,xmax=c.axes.outdoor_max;
-      const family=m?.slope!==undefined&&c.background_curves.enabled?familySlopes(m.slope,c.background_curves):[];
-      // Array.from map callback has no array argument; use explicit sample count.
-      const sampleFn=(fn,lo,hi)=>{if(hi<lo)return [];const count=Math.max(2,Math.min(500,Math.ceil((hi-lo)*4)+1));return Array.from({length:count},(_,i)=>{const x=lo+(hi-lo)*i/(count-1);return [x,fn(x)];});};
-      const active=m?(m.points?[...[m.lo],...m.points.map(p=>p.x).filter(x=>x>m.lo&&x<m.hi),m.hi].filter(x=>m.lo<=m.hi).map(x=>[x,m.fn(x)]):sampleFn(m.fn,m.lo,m.hi)):[];
-      const families=family.map(s=>({s,points:calculatedPoints(xmin,xmax,s,m.level,m.room,c.curve.model).map(p=>[p.x,p.y])}));
-      let ymin=c.axes.flow_min,ymax=c.axes.flow_max;const ys=[...active,...families.flatMap(f=>f.points)].map(p=>p[1]).filter(Number.isFinite);
-      if(c.limits.enabled)ys.push(...lim.filter(v=>v!==null));
-      if(c.axes.flow_auto&&ys.length){ymin=Math.min(c.axes.flow_min,Math.floor(Math.min(...ys)/c.axes.y_step)*c.axes.y_step);ymax=Math.max(c.axes.flow_min+c.axes.y_step*2,Math.ceil((Math.max(...ys)+2)/c.axes.y_step)*c.axes.y_step);}
-      if(ymax<=ymin)ymax=ymin+10;
-      const showFamilyLabels=c.background_curves.enabled&&c.background_curves.show_labels&&m?.slope!==undefined;
-      const ends=showFamilyLabels?[...families.map(f=>({...f,active:false})),{s:m.slope,points:active,active:true}].flatMap(p=>{
-        const exit=curveExit(p.points,xmin,xmax,ymin,ymax);if(!exit)return [];
-        const edge=exit.edge==='cold'?(c.axes.reverse?'right':'left'):exit.edge==='warm'?(c.axes.reverse?'left':'right'):exit.edge;
-        return [{s:p.s,active:p.active,...exit,edge}];
-      }):[];
-      const hasLeft=ends.some(p=>p.edge==='left'),hasBottom=ends.some(p=>p.edge==='bottom');
-      const left=(small?42:51)+(hasLeft?31:0),right=w-(showFamilyLabels?39:19),top=17,bottom=height-(c.axes.show_titles?45:24)-(hasBottom?15:0);
-      const px=x=>left+(c.axes.reverse?(xmax-x):(x-xmin))*(right-left)/(xmax-xmin);const py=y=>bottom-(y-ymin)*(bottom-top)/(ymax-ymin);
-      const inside=(x,y)=>Number.isFinite(x)&&Number.isFinite(y)&&x>=xmin-1e-7&&x<=xmax+1e-7&&y>=ymin-1e-7&&y<=ymax+1e-7;
-      const linePath=arr=>arr.filter(p=>Number.isFinite(p[1])).map((p,i)=>`${i?'L':'M'}${round(px(p[0]),3)} ${round(py(p[1]),3)}`).join(' ');
-      const line=(arr,color,width,style,opacity=1)=>`<path d="${linePath(arr)}" fill="none" stroke="${color}" stroke-width="${width}" stroke-dasharray="${dash(style)}" stroke-linecap="round" stroke-linejoin="round" opacity="${opacity}"/>`;
-      const label=(x,y,value,color=col.axis,anchor='middle',size=small?10:11,opacity=1,weight=400)=>`<text x="${x}" y="${y}" fill="${color}" text-anchor="${anchor}" font-size="${size}" opacity="${opacity}" font-weight="${weight}">${esc(value)}</text>`;
-      const circle=(x,y,r,color)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${color}"/>`;
-      let s=`<title>${esc(t(l,'Heizkennlinie'))}</title><defs><clipPath id="plot"><rect x="${left}" y="${top}" width="${right-left}" height="${bottom-top}"/></clipPath></defs>`;
-      // Use requested spacing whenever labels fit; otherwise skip integer multiples of the requested tick step.
-      const xs=ticks(xmin,xmax,c.axes.x_step*Math.max(1,Math.ceil((xmax-xmin)/c.axes.x_step/Math.max(2,Math.floor((right-left)/27)))));
-      const ysTicks=ticks(ymin,ymax,c.axes.y_step*Math.max(1,Math.ceil((ymax-ymin)/c.axes.y_step/Math.max(2,Math.floor((bottom-top)/17)))));
-      const grid=c.grid;
-      for(const y of ysTicks){if(grid.enabled&&grid.horizontal)s+=svgLine(left,py(y),right,py(y),col.grid,grid.stroke_width,grid.opacity,grid.line_style);s+=label(left-8-(hasLeft?31:0),py(y)+3.5,fmtTick(fromC(y,u),l),col.axis,'end');}
-      for(const x of xs){if(grid.enabled&&grid.vertical)s+=svgLine(px(x),top,px(x),bottom,col.grid,grid.stroke_width,grid.opacity*.75,grid.line_style);s+=label(px(x),bottom+16+(hasBottom?15:0),fmtTick(fromC(x,u),l));}
-      s+=svgLine(left,bottom,right,bottom,col.axis,1,.28)+svgLine(left,top,left,bottom,col.axis,1,.20);
-      if(c.axes.show_titles){s+=label((left+right)/2,height-6,`${t(l,'Außentemperatur')} · °${u}`,col.axis,'middle',small?10:12);s+=`<text transform="translate(10 ${(top+bottom)/2}) rotate(-90)" text-anchor="middle" fill="${col.axis}" font-size="${small?10:11}">${esc(t(l,'Vorlauftemperatur'))} · °${u}</text>`;}
-      s+='<g clip-path="url(#plot)">';
-      for(const f of families)s+=line(f.points,col.family,c.background_curves.stroke_width,c.background_curves.line_style,c.background_curves.opacity);
-      if(c.limits.enabled)for(const v of lim)if(v!==null&&v>=ymin&&v<=ymax)s+=svgLine(left,py(v),right,py(v),col.limit,c.limits.stroke_width,.85,c.limits.line_style);
-      if(active.length)s+=line(active,col.curve,c.curve.stroke_width,c.curve.line_style);s+='</g>';
-      if(m&&active.length){const positions=m.slope!==undefined?ticks(xmin,xmax,10):m.points.map(p=>p.x);const pointXs=positions.filter((x,i,a)=>i===0||Math.abs(px(x)-px(a[i-1]))>=18);
-        for(const x of pointXs){const y=m.fn(x);if(!inside(x,y))continue;if(c.show_curve_points)s+=circle(px(x),py(y),c.curve.point_size,col.curve);if(c.show_curve_values){const xx=px(x),atLeft=xx-left<10,atRight=right-xx<10;s+=label(xx+(atLeft?4:atRight?-4:0),py(y)+15>bottom-2?py(y)-8:py(y)+15,`${fmtTick(Math.round(fromC(y,u)),l)}°`,col.curve,atLeft?'start':atRight?'end':'middle',small?10:11);}}}
-      if(showFamilyLabels){
-        const font=small?10:11;
-        for(const edge of ['right','left','top','bottom']){
-          const horizontal=edge==='top'||edge==='bottom';
-          const list=ends.filter(p=>p.edge===edge).map(p=>({...p,pos:horizontal?px(p.x):py(p.y)}));
-          if(!list.length)continue;
-          const half=Math.max(9,...list.map(p=>fmtTick(p.s,l).length*font*.31));
-          const packed=spaceLabels(list,horizontal?left+half:top,horizontal?right-half:bottom,horizontal?2*half+5:font+2);
-          for(const p of packed){
-            const color=p.active?col.curve:col.family,opacity=p.active?1:c.background_curves.label_opacity;
-            const x=px(p.x),y=py(p.y),pos=p.labelPos,shift=Math.abs(pos-p.pos)>2;
-            // Top/bottom labels get their own row; side labels preserve the original look.
-            const lx=horizontal?pos:edge==='right'?right+7:left-7;
-            const ly=edge==='top'?top-5:edge==='bottom'?bottom+12:pos+3.5;
-            const anchor=horizontal?'middle':edge==='right'?'start':'end';
-            s+=`<g data-curve-slope="${p.s}" data-edge="${edge}" data-exit-x="${p.x}" data-exit-y="${p.y}">`;
-            if(shift)s+=svgLine(x,y,horizontal?pos:edge==='right'?right+5:left-5,horizontal?(edge==='top'?top-3:bottom+3):pos,color,.7,opacity);
-            s+=label(lx,ly,fmtTick(p.s,l),color,anchor,font,opacity,p.active?700:400)+'</g>';
-          }
-        }
-      }
-      // Marker group positions change without recreating the static curve or grid.
-      const marker=(id,o,color)=>`<g id="${id}-guides" visibility="hidden"><line data-h stroke="${color}" stroke-width="${o.stroke_width}" stroke-dasharray="${dash(o.line_style)}" stroke-linecap="round"/><line data-v stroke="${color}" stroke-width="${o.stroke_width}" stroke-dasharray="${dash(o.line_style)}" stroke-linecap="round"/></g><g class="marker" id="${id}-marker" visibility="hidden"><title></title><circle r="${o.point_size}" fill="${color}"/></g>`;
-      s+=marker('target',c.target,col.target)+marker('actual',c.actual,col.actual);
-      svg.setAttribute('viewBox',`0 0 ${w} ${height}`);svg.setAttribute('height',String(height));svg.setAttribute('aria-label',t(l,'Heizkennlinie'));for(const marker of svg.querySelectorAll('.marker'))cancelAnimationFrame(marker._frame||0);svg.innerHTML=s;
-      this._layout={px,py,inside,left,right,bottom,xmin,xmax};
-    }
-    _live(m,c,l,u,col,out,act,target){const svg=this.shadowRoot.querySelector('svg'),g=this._layout;if(!g)return;const notes=[];const ax=m&&act!==null?m.inverse(act):null;
-      const update=(id,o,x,y,text)=>{
-        const marker=svg.querySelector(`#${id}-marker`),guides=svg.querySelector(`#${id}-guides`);if(!marker||!guides)return;
-        const show=o.enabled&&g.inside(x,y),old=marker.getAttribute('visibility')==='visible';marker.setAttribute('visibility',show?'visible':'hidden');guides.setAttribute('visibility',show?'visible':'hidden');guides.style.display=show?'':'none';
-        if(!show){cancelAnimationFrame(marker._frame||0);marker._frame=0;marker._goal=null;marker._x=null;return;}
-        marker.querySelector('title').textContent=text;const h=guides.querySelector('[data-h]'),v=guides.querySelector('[data-v]');h.setAttribute('visibility',o.horizontal?'visible':'hidden');v.setAttribute('visibility',o.vertical?'visible':'hidden');
-        const paint=(xx,yy)=>{const px=g.px(xx),py=g.py(yy);marker._x=xx;marker.style.transform=`translate(${px}px, ${py}px)`;for(const [attr,val]of Object.entries({x1:g.left,y1:py,x2:px,y2:py}))h.setAttribute(attr,String(val));for(const [attr,val]of Object.entries({x1:px,y1:py,x2:px,y2:g.bottom}))v.setAttribute(attr,String(val));};
-        if(marker._goal===x&&old)return;
-        cancelAnimationFrame(marker._frame||0);marker._frame=0;marker._goal=x;
-        const startX=marker._x;
-        if(c.animation&&c.animation_ms>0&&old&&Number.isFinite(startX)&&Math.abs(startX-x)>1e-8&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-          const start=performance.now();const tick=now=>{if(!marker.isConnected||marker._goal!==x)return;const q=Math.min(1,(now-start)/c.animation_ms);const xx=startX+(x-startX)*(1-(1-q)**3);if(q>=1){paint(x,y);marker._frame=0;}else{const yy=m.fn(xx);if(!g.inside(xx,yy)){paint(x,y);marker._frame=0;return;}paint(xx,yy);marker._frame=requestAnimationFrame(tick);}};marker._frame=requestAnimationFrame(tick);
-        }else paint(x,y);
-      };
-      update('target',c.target,out,target,`${t(l,'Sollpunkt')}: ${displayTemp(target,u,l)} / ${displayTemp(out,u,l)}`);update('actual',c.actual,ax,act,`${t(l,'Istpunkt')}: ${displayTemp(act,u,l)}`);
-      if(!m)notes.push(t(l,'Keine gültige Heizkennlinie. Bitte Konfiguration und Entitäten prüfen.'));
-      else{if(c.target.enabled){if(out===null&&c.outdoor_temperature)notes.push(t(l,'Außentemperatur nicht verfügbar.'));else if(out!==null&&!g.inside(out,target))notes.push(t(l,'Sollpunkt außerhalb des Diagramms.'));}if(c.actual.enabled){if(act===null&&c.flow_temperature)notes.push(t(l,'Vorlauf Ist nicht verfügbar.'));else if(act!==null&&ax===null)notes.push(t(l,'Istpunkt außerhalb der Kennlinie oder nicht eindeutig.'));else if(ax!==null&&!g.inside(ax,act))notes.push(t(l,'Istpunkt außerhalb des Diagramms.'));}}
-      if(m?.fallbacks?.length){const names={slope:'Neigung',level:'Niveau',room_target:'Raum-Soll'};notes.push(`${t(l,'Ersatzwert aktiv')} (${t(l,'Entität fehlt oder ist ungültig')}): ${m.fallbacks.map(k=>t(l,names[k])).join(', ')}`);}
-      // If the live markers coincide, show the target as a surrounding ring rather than hiding it behind the actual marker.
-      const tc=svg.querySelector('#target-marker circle'),ac=svg.querySelector('#actual-marker circle');
-      if(tc&&ac){const same=c.target.enabled&&c.actual.enabled&&g.inside(out,target)&&g.inside(ax,act)&&Math.hypot(g.px(out)-g.px(ax),g.py(target)-g.py(act))<Math.min(c.target.point_size,c.actual.point_size)*.8;
-        tc.setAttribute('r',String(same?Math.max(c.target.point_size,c.actual.point_size)+2:c.target.point_size));tc.setAttribute('fill',same?'none':col.target);tc.setAttribute('stroke',same?col.target:'none');tc.setAttribute('stroke-width',same?'1.8':'0');}
-      const value=(k,v,color='',live=false,tooltip='')=>`<div class="value${live?' live':''}" ${tooltip?`title="${esc(tooltip)}"`:''}><small ${live&&color?`style="color:${color}"`:''}>${esc(t(l,k))}</small><strong ${color?`style="color:${color}"`:''}>${esc(v)}</strong></div>`;
-      const setBlock=(selector,show,html)=>{const el=this.shadowRoot.querySelector(selector);el.hidden=!show;if(el.innerHTML!==html)el.innerHTML=html;};
-      const summary=this.shadowRoot.querySelector('.summary');summary.classList.toggle('expanded',c.show_summary&&c.show_flow_values);
-      setBlock('.summary',c.show_summary||c.show_flow_values,(c.show_summary?value('Außentemperatur',displayTemp(out,u,l)):'')+(c.show_flow_values?value('Vorlauf Soll',displayTemp(target,u,l),col.target,true,t(l,'Vorlauf Soll (Kennlinie)'))+value('Vorlauf Ist',displayTemp(act,u,l),col.actual,true):'')+(c.show_summary?value('Abweichung',displayDelta(act===null||target===null?null:act-target,u,l)):''));
-      setBlock('.parameters',c.show_parameters&&m?.slope!==undefined,m?.slope!==undefined?value('Neigung',fmtTick(m.slope,l),col.curve)+value('Niveau',displayDelta(m.level,u,l))+value('Raum-Soll',displayTemp(m.room,u,l)):'');
-      const note=this.shadowRoot.querySelector('.note');note.hidden=!notes.length;const text=notes.join(' · ');if(note.textContent!==text)note.textContent=text;
-    }
-  }
-  class HeatingCurveMonitorEditor extends HTMLElement {
-    constructor(){super();this.attachShadow({mode:'open'});this._raw={type:`custom:${TYPE}`};this._h=null;this._opened=new Set(['general','entities']);this._rendered=false;this._lang='';this._entitySig='';this._themeSig='';this._internal=false;}
-    connectedCallback(){this._render();}
-    setConfig(input){const next=normalizeParameterInputs(copy(input||{}));if(JSON.stringify(next)===JSON.stringify(this._raw)&&this._rendered)return;this._raw=next;this._render();}
-    set hass(h){this._h=h;const c=config(this._raw),l=lang(h,c),sig=Object.keys(h?.states||{}).filter(x=>/^(sensor|number|input_number|climate)\./.test(x)).join('|');const themeSig=String(h?.themes?.darkMode);if(l!==this._lang||sig!==this._entitySig||themeSig!==this._themeSig){this._entitySig=sig;this._themeSig=themeSig;if(this.isConnected&&!this.shadowRoot.activeElement)this._render();}for(const el of this.shadowRoot.querySelectorAll('ha-entity-picker'))el.hass=h;}
-    _change(path,value,remove=false){const n=normalizeParameterInputs(copy(this._raw)),keys=path.split('.');let obj=n;for(const k of keys.slice(0,-1)){if(!isObj(obj[k]))obj[k]={};obj=obj[k];}if(remove)delete obj[keys.at(-1)];else obj[keys.at(-1)]=value;this._emit(n);}
-    _emit(n){n.type=`custom:${TYPE}`;this._raw=n;this._render();this.dispatchEvent(new CustomEvent('config-changed',{detail:{config:copy(n)},bubbles:true,composed:true}));}
-    _setPoints(points){const n=copy(this._raw);if(!isObj(n.curve))n.curve={};n.curve={...n.curve,mode:config(n).curve.mode,points};this._emit(n);}
-    _render(){if(!this.isConnected)return;const c=config(this._raw),l=lang(this._h,c),tr=k=>t(l,k);this._lang=l;const r=this.shadowRoot;
-      const val=path=>path.split('.').reduce((o,k)=>o?.[k],c);const attr=(s)=>esc(s);const wrap=(label,content)=>`<label class="field"><span>${esc(tr(label))}</span>${content}</label>`;
-      const text=(path,label,options={})=>wrap(label,`<input data-path="${path}" ${options.ref?'data-ref="true" list="entity-list"':''} type="text" autocomplete="off" value="${attr(val(path))}" placeholder="${attr(options.ref?tr('Entität oder Festwert'):'')}"/>`);
-      const number=(path,label,min,max,step=1,mult=1)=>wrap(label,`<input data-path="${path}" data-mult="${mult}" type="number" min="${min}" max="${max}" step="${step}" value="${attr(round(Number(val(path))*mult,4))}"/>`);
-      const optionalNumber=(path,label,min,max,step=1,placeholder='Leer = kein Ersatzwert')=>wrap(label,`<input data-path="${path}" data-optional="true" type="number" min="${min}" max="${max}" step="${step}" value="${attr(finite(val(path))??'')}" placeholder="${attr(tr(placeholder))}"/>`);
-      const check=(path,label)=>`<label class="check"><input type="checkbox" data-path="${path}" ${val(path)?'checked':''}/><span>${esc(tr(label))}</span></label>`;
-      const select=(path,label,opts)=>wrap(label,`<select data-path="${path}">${opts.map(([v,k])=>`<option value="${attr(v)}" ${String(val(path))===v?'selected':''}>${esc(tr(k))}</option>`).join('')}</select>`);
-      const color=(path,label,fallback)=>{const v=val(path),th=c.theme==='dark'||c.theme==='light'?c.theme:this._h?.themes?.darkMode?'dark':'light',p=palettes[th];return `<div class="color"><span>${esc(tr(label))}</span><div><input aria-label="${attr(tr(label))}" type="color" data-path="${path}" value="${validColor(v,p[fallback])}"/><button type="button" class="small" data-reset="${path}">${esc(tr('Theme-Farbe'))}${v?'':' ✓'}</button></div></div>`;};
-      const lineStyle=path=>select(path,'Linienart',[['solid','Durchgezogen'],['dashed','Gestrichelt'],['dotted','Gepunktet']]);
-      const lineFields=(path,key)=>color(`${path}.color`,'Farbe',key)+number(`${path}.stroke_width`,'Linienstärke',.2,8,.1)+lineStyle(`${path}.line_style`);
-      const section=(id,title,body)=>`<details data-section="${id}" ${this._opened.has(id)?'open':''}><summary>${esc(tr(title))}</summary><div class="fields">${body}</div></details>`;
-      const entity=(path,label)=>{if(customElements.get('ha-entity-picker')&&this._h)return `<div class="field"><span>${esc(tr(label))}</span><ha-entity-picker data-entity="${path}"></ha-entity-picker></div>`;return text(path,label,{ref:true});};
-      const param=(key,label,min,max,step)=>`<div class="param-editor"><strong>${esc(tr(label))}</strong>${entity(`curve.${key}_entity`,'Entität (optional)')}${optionalNumber(`curve.${key}`,'Festwert / Ersatzwert',min,max,step)}</div>`;
-      const modelValue=c.curve.mode==='calculated'?c.curve.model:c.curve.mode;
-      const modelPicker=wrap('Berechnungsmodell',`<select data-model>${[['viessmann','Viessmann (Näherung)'],['linear','Linear (Universal)'],['manual','Manuelle Stützpunkte'],['sensor','Sensorbasierte Stützpunkte']].map(([v,k])=>`<option value="${v}" ${v===modelValue?'selected':''}>${esc(tr(k))}</option>`).join('')}</select>`);
-      const pointArr=Array.isArray(c.curve.points)?c.curve.points.map(p=>({outdoor:p?.outdoor,flow:p?.flow})):Object.entries(c.curve.points||{}).map(([outdoor,flow])=>({outdoor,flow}));pointArr.sort((a,b)=>Number(b.outdoor)-Number(a.outdoor));
-      const pointsUI=`<div class="point-editor"><small>${esc(tr('Stützpunkte (Außen °C → Vorlauf °C oder Entität)'))}</small>${pointArr.map((p,i)=>`<div class="point-row"><input aria-label="${attr(tr('Außentemperatur'))}" data-point-x="${i}" type="number" step="0.1" value="${attr(p.outdoor)}"/><input aria-label="${attr(tr('Vorlauftemperatur'))}" data-point-y="${i}" type="text" autocomplete="off" list="entity-list" value="${attr(p.flow)}"/><button type="button" data-remove="${i}" aria-label="${attr(tr('Entfernen'))}">×</button></div>`).join('')}<button type="button" data-add>＋ ${esc(tr('Stützpunkt hinzufügen'))}</button><small>${esc(tr('Neue Stützpunkte müssen unterschiedliche Außentemperaturen besitzen.'))}</small></div>`;
-      const pointSection=(id,label)=>section(id,label,check(`${id}.enabled`,'Anzeigen')+color(`${id}.color`,'Farbe',id)+number(`${id}.point_size`,'Punktgröße',1,16,.5)+check(`${id}.horizontal`,'Horizontale Hilfslinie')+check(`${id}.vertical`,'Vertikale Hilfslinie')+number(`${id}.stroke_width`,'Linienstärke',.2,8,.1)+lineStyle(`${id}.line_style`));
-      r.innerHTML=`<style>:host{display:block;color:var(--primary-text-color,#333);font-family:inherit;font-size:14px;min-width:0}*{box-sizing:border-box}details{border:1px solid var(--divider-color,#8885);border-radius:8px;margin:0 0 9px;background:var(--card-background-color,transparent);overflow:hidden}summary{cursor:pointer;padding:12px;font-weight:600;user-select:none;list-style-position:inside}details[open] summary{border-bottom:1px solid var(--divider-color,#8885)}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px;padding:12px}.field,.color{display:flex;flex-direction:column;gap:4px;min-width:0}.field span,.color span{font-size:12px;color:var(--secondary-text-color,#888)}input:not([type=checkbox]),select,button{font:inherit;color:var(--primary-text-color,#333);min-width:0;background:var(--input-fill-color,var(--secondary-background-color,transparent));border:1px solid var(--divider-color,#8886);border-radius:6px;padding:8px;width:100%;outline-offset:2px;min-height:36px}input[type=color]{padding:3px;flex:0 0 42px;cursor:pointer}select option{background:var(--card-background-color,#fff);color:var(--primary-text-color,#333)}button{cursor:pointer;background:transparent;color:var(--primary-color,inherit)}button:hover{background:var(--secondary-background-color,#8881)}.check{display:flex;align-items:center;gap:8px;min-height:36px;cursor:pointer;font-size:13px}.check input{accent-color:var(--primary-color,#039be5);width:18px;height:18px;flex-shrink:0}.color div{display:flex;align-items:center;gap:6px}.small{font-size:11px;padding:4px}.point-editor{grid-column:1/-1;display:grid;gap:6px}.point-row{display:grid;grid-template-columns:minmax(65px,1fr) minmax(100px,3fr) 36px;gap:5px}.point-row button{padding:0;font-size:22px}.param-editor{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:7px 12px;border-top:1px solid var(--divider-color,#8883);padding-top:10px}.param-editor strong{grid-column:1/-1;font-size:13px;font-weight:600}.hint,small{font-size:12px;line-height:1.45;color:var(--secondary-text-color,#888)}.hint{margin:8px 0 12px}.full{grid-column:1/-1}ha-entity-picker{width:100%;min-width:0}</style>
-      <p class="hint">${esc(tr('Aktuelle Werte werden nur gelesen. Festwerte und Achsgrenzen sind in °C bzw. K.'))}</p>
-      <datalist id="entity-list">${Object.keys(this._h?.states||{}).filter(x=>/^(sensor|number|input_number|climate)\./.test(x)).map(e=>`<option value="${attr(e)}"></option>`).join('')}</datalist>
-      ${section('general','Allgemein',text('title','Titel')+select('language','Sprache',[['auto','Automatisch'],['de','Deutsch'],['en','English'],['fr','Français'],['es','Español'],['it','Italiano']])+select('theme','Theme',[['auto','Automatisch'],['light','Hell'],['dark','Dunkel']])+select('unit','Einheit',[['auto','Automatisch'],['C','°C'],['F','°F']])+number('height','Diagrammhöhe (px)',180,800,10)+check('show_title','Titel anzeigen')+number('title_font_size','Schriftgröße Titel (px)',12,30,1)+select('title_font_weight','Schriftgewicht Titel',[['400','Normal'],['500','Mittel'],['700','Fett']])+check('show_flow_values','Soll- und Ist-Vorlauf anzeigen')+check('show_summary','Außen und Abweichung anzeigen')+check('show_parameters','Heizparameter anzeigen'))}
-      ${section('entities','Entitäten und Berechnung',entity('outdoor_temperature','Außentemperatur')+entity('flow_temperature','Vorlauf Ist')+modelPicker+(c.curve.mode==='calculated'?`<small class="full">${esc(tr('Entität hat Vorrang. Ein eingetragener Festwert wird bei fehlender oder ungültiger Entität als Ersatz verwendet. Ohne Ersatzwert wird keine falsche Kennlinie angezeigt.'))}</small>`+param('slope','Neigung',0,10,.01)+param('level','Niveau',-100,100,.1)+param('room_target','Raum-Soll',-50,100,.1):pointsUI))}
-      ${section('axes','Achsen',number('axes.outdoor_min','Außen Minimum (°C)',-150,149,1)+number('axes.outdoor_max','Außen Maximum (°C)',-149,150,1)+check('axes.reverse','Kalt rechts')+number('axes.x_step','X-Rasterabstand',.1,100,.5)+number('axes.y_step','Y-Rasterabstand',.1,100,.5)+check('axes.flow_auto','Automatische Y-Skalierung')+number('axes.flow_min','Vorlauf Minimum (°C)',-100,299,1)+number('axes.flow_max','Vorlauf Maximum (°C)',-99,300,1)+check('axes.show_titles','Achsentitel anzeigen')+color('axes.text_color','Achsenfarbe','axis'))}
-      ${section('curve','Aktive Kennlinie',lineFields('curve','curve')+number('curve.point_size','Punktgröße',1,16,.5)+check('show_curve_points','Stützpunkte anzeigen')+check('show_curve_values','Temperaturbeschriftungen anzeigen'))}
-      ${section('family','Kennlinienfeld',(c.curve.mode==='calculated'?'':`<small class="full">${esc(tr('Kennlinienfeld nur für berechnete Modelle.'))}</small>`)+check('background_curves.enabled','Anzeigen')+number('background_curves.above','Kurven oberhalb',0,5)+number('background_curves.below','Kurven unterhalb',0,5)+number('background_curves.step','Schrittweite der Neigung',.01,2,.05)+lineFields('background_curves','family')+number('background_curves.opacity','Deckkraft (%)',0,100,1,100)+check('background_curves.show_labels','Neigung am Diagrammrand beschriften')+number('background_curves.label_opacity','Beschriftungsdeckkraft (%)',0,100,1,100))}
-      ${section('grid','Gitter',check('grid.enabled','Anzeigen')+check('grid.horizontal','Horizontal')+check('grid.vertical','Vertikal')+lineFields('grid','grid')+number('grid.opacity','Deckkraft (%)',0,100,1,100))}
-      ${pointSection('target','Sollpunkt')}${pointSection('actual','Istpunkt')}
-      ${section('limits','Vorlaufgrenzen',check('limits.enabled','Anzeigen')+text('limits.min','Minimum',{ref:true})+text('limits.max','Maximum',{ref:true})+lineFields('limits','limit'))}
-      ${section('appearance','Hintergrund und Rahmen',color('background_color','Hintergrundfarbe','background')+number('background_opacity','Hintergrunddeckkraft (%)',0,100)+color('border_color','Rahmenfarbe','border')+number('border_opacity','Rahmendeckkraft (%)',0,100)+number('border_width','Rahmenstärke',0,8,.5)+number('border_radius','Eckenradius',0,50)+check('show_shadow','Schatten anzeigen')+color('shadow_color','Schattenfarbe','shadow')+optionalNumber('shadow_opacity','Schattendeckkraft (%)',0,100,1,'Leer = automatisch')+number('shadow_blur','Schattenunschärfe (px)',0,40,1)+number('shadow_spread','Schattenausdehnung (px)',-10,20,1)+number('shadow_x','Schatten X (px)',-20,20,1)+number('shadow_y','Schatten Y (px)',-20,20,1)+`<button type="button" data-all-colors>${esc(tr('Standardfarben'))}</button><button type="button" data-reset-style>${esc(tr('Standard-Kartenstil'))}</button>`)}
-      ${section('live','Live-Verhalten',check('animation','Punktanimation')+number('animation_ms','Animationsdauer (ms)',0,2000,50)+number('refresh_interval','Zusätzliche Aktualisierung (s, 0 = aus)',0,3600,1))}`;
-      for(const d of r.querySelectorAll('details'))d.addEventListener('toggle',()=>{if(d.open)this._opened.add(d.dataset.section);else this._opened.delete(d.dataset.section);});
-      for(const el of r.querySelectorAll('[data-path]'))el.addEventListener('change',()=>{let value=el.type==='checkbox'?el.checked:el.value;if(el.type==='number'){const n=finite(value);if(n===null){if(el.dataset.optional){this._change(el.dataset.path,'');return;}this._render();return;}value=clamp(n,+el.min,+el.max)/+(el.dataset.mult||1);}else if(el.dataset.ref)value=el.dataset.path.endsWith('_entity')?value.trim():finite(value)??value.trim();this._change(el.dataset.path,value);});
-      for(const el of r.querySelectorAll('[data-reset]'))el.addEventListener('click',()=>this._change(el.dataset.reset,'',true));
-      r.querySelector('[data-all-colors]').addEventListener('click',()=>{const n=copy(this._raw);for(const k of ['background_color','border_color','shadow_color'])delete n[k];for(const k of ['curve','target','actual','grid','limits','background_curves'])if(isObj(n[k]))delete n[k].color;if(isObj(n.axes))delete n.axes.text_color;this._emit(n);});
-      r.querySelector('[data-reset-style]').addEventListener('click',()=>{const n=copy(this._raw);for(const k of ['background_color','background_opacity','border_color','border_opacity','border_width','border_radius','show_shadow','shadow_color','shadow_opacity','shadow_blur','shadow_spread','shadow_x','shadow_y','title_font_size','title_font_weight'])delete n[k];this._emit(n);});
-      for(const el of r.querySelectorAll('[data-entity]')){el.hass=this._h;el.value=String(val(el.dataset.entity)||'');el.includeDomains=['sensor','number','input_number'];el.allowCustomEntity=true;el.addEventListener('value-changed',ev=>{ev.stopPropagation();const v=ev.detail?.value||'';if(v!==val(el.dataset.entity))this._change(el.dataset.entity,v);});}
-      r.querySelector('[data-model]').addEventListener('change',ev=>{const n=copy(this._raw),v=ev.target.value;n.curve={...c.curve,mode:v==='manual'||v==='sensor'?v:'calculated'};if(n.curve.mode==='calculated')n.curve.model=v;this._emit(n);});
-      for(const el of r.querySelectorAll('[data-point-x],[data-point-y]'))el.addEventListener('change',()=>{const i=Number(el.dataset.pointX??el.dataset.pointY),p=pointArr[i],v=finite(el.value);if(el.dataset.pointX!==undefined){if(v===null||pointArr.some((x,j)=>j!==i&&finite(x.outdoor)===v)){this._render();return;}p.outdoor=v;}else p.flow=v??el.value.trim();this._setPoints(pointArr);});
-      for(const el of r.querySelectorAll('[data-remove]'))el.addEventListener('click',()=>{pointArr.splice(Number(el.dataset.remove),1);this._setPoints(pointArr);});
-      r.querySelector('[data-add]')?.addEventListener('click',()=>{let x=20;while(pointArr.some(p=>finite(p.outdoor)===x))x-=10;pointArr.push({outdoor:x,flow:c.curve.mode==='sensor'?'':30});this._setPoints(pointArr);});
-      this._rendered=true;
-    }
-  }
-  if(!customElements.get(EDITOR))customElements.define(EDITOR,HeatingCurveMonitorEditor);
-  if(!customElements.get(TYPE))customElements.define(TYPE,HeatingCurveMonitorCard);
-  window.customCards=window.customCards||[];
-  if(!window.customCards.some(card=>card.type===TYPE))window.customCards.push({type:TYPE,name:'HA Heating Curve Monitor Card',description:'Live heating curve, independent target and actual points, configurable curve family.',preview:true});
-  console.info(`%c HA HEATING CURVE MONITOR CARD %c ${VERSION} `,'background:#d93616;color:white;font-weight:bold;','background:#444;color:white;');
+/* HA Heating Curve Monitor Card 1.4.2 | Standalone, read-only Home Assistant card. */
+
+// Generated by tools/build.py. Edit the source files in src/, not this asset.
+
+(() =>
+{
+'use strict';
+
+const TRANSLATIONS = {
+	"de": {
+		"Heizkennlinie": "Heizkennlinie",
+		"Außentemperatur": "Außentemperatur",
+		"Vorlauftemperatur": "Vorlauftemperatur",
+		"Vorlauf Soll (Kennlinie)": "Vorlauf Soll (Kennlinie)",
+		"Vorlauf Ist": "Vorlauf Ist",
+		"Abweichung": "Abweichung",
+		"Neigung": "Neigung",
+		"Niveau": "Niveau",
+		"Raum-Soll": "Raum-Soll",
+		"Sollpunkt": "Sollpunkt",
+		"Istpunkt": "Istpunkt",
+		"Keine gültige Heizkennlinie. Bitte Konfiguration und Entitäten prüfen.": "Keine gültige Heizkennlinie. Bitte Konfiguration und Entitäten prüfen.",
+		"Außentemperatur nicht verfügbar.": "Außentemperatur nicht verfügbar.",
+		"Vorlauf Ist nicht verfügbar.": "Vorlauf Ist nicht verfügbar.",
+		"Sollpunkt außerhalb des Diagramms.": "Sollpunkt außerhalb des Diagramms.",
+		"Istpunkt außerhalb der Kennlinie oder nicht eindeutig.": "Istpunkt außerhalb der Kennlinie oder nicht eindeutig.",
+		"Istpunkt außerhalb des Diagramms.": "Istpunkt außerhalb des Diagramms.",
+		"Allgemein": "Allgemein",
+		"Titel": "Titel",
+		"Sprache": "Sprache",
+		"Automatisch": "Automatisch",
+		"Hell": "Hell",
+		"Dunkel": "Dunkel",
+		"Theme": "Theme",
+		"Einheit": "Einheit",
+		"Diagrammhöhe (px)": "Diagrammhöhe (px)",
+		"Titel anzeigen": "Titel anzeigen",
+		"Temperaturübersicht anzeigen": "Temperaturübersicht anzeigen",
+		"Heizparameter anzeigen": "Heizparameter anzeigen",
+		"Entitäten und Berechnung": "Entitäten und Berechnung",
+		"Berechnungsmodell": "Berechnungsmodell",
+		"Viessmann (Näherung)": "Viessmann (Näherung)",
+		"Linear (Universal)": "Linear (Universal)",
+		"Manuelle Stützpunkte": "Manuelle Stützpunkte",
+		"Sensorbasierte Stützpunkte": "Sensorbasierte Stützpunkte",
+		"Entität oder Festwert": "Entität oder Festwert",
+		"Stützpunkte (Außen °C → Vorlauf °C oder Entität)": "Stützpunkte (Außen °C → Vorlauf °C oder Entität)",
+		"Stützpunkt hinzufügen": "Stützpunkt hinzufügen",
+		"Entfernen": "Entfernen",
+		"Achsen": "Achsen",
+		"Außen Minimum (°C)": "Außen Minimum (°C)",
+		"Außen Maximum (°C)": "Außen Maximum (°C)",
+		"Kalt rechts": "Kalt rechts",
+		"X-Rasterabstand": "X-Rasterabstand",
+		"Y-Rasterabstand": "Y-Rasterabstand",
+		"Automatische Y-Skalierung": "Automatische Y-Skalierung",
+		"Vorlauf Minimum (°C)": "Vorlauf Minimum (°C)",
+		"Vorlauf Maximum (°C)": "Vorlauf Maximum (°C)",
+		"Achsentitel anzeigen": "Achsentitel anzeigen",
+		"Achsenfarbe": "Achsenfarbe",
+		"Aktive Kennlinie": "Aktive Kennlinie",
+		"Farbe": "Farbe",
+		"Linienstärke": "Linienstärke",
+		"Punktgröße": "Punktgröße",
+		"Linienart": "Linienart",
+		"Durchgezogen": "Durchgezogen",
+		"Gestrichelt": "Gestrichelt",
+		"Gepunktet": "Gepunktet",
+		"Stützpunkte anzeigen": "Stützpunkte anzeigen",
+		"Temperaturbeschriftungen anzeigen": "Temperaturbeschriftungen anzeigen",
+		"Kennlinienfeld": "Kennlinienfeld",
+		"Anzeigen": "Anzeigen",
+		"Kurven oberhalb": "Kurven oberhalb",
+		"Kurven unterhalb": "Kurven unterhalb",
+		"Schrittweite der Neigung": "Schrittweite der Neigung",
+		"Deckkraft (%)": "Deckkraft (%)",
+		"Neigung am Diagrammrand beschriften": "Neigung am Diagrammrand beschriften",
+		"Gitter": "Gitter",
+		"Horizontal": "Horizontal",
+		"Vertikal": "Vertikal",
+		"Horizontale Hilfslinie": "Horizontale Hilfslinie",
+		"Vertikale Hilfslinie": "Vertikale Hilfslinie",
+		"Vorlaufgrenzen": "Vorlaufgrenzen",
+		"Minimum": "Minimum",
+		"Maximum": "Maximum",
+		"Hintergrund und Rahmen": "Hintergrund und Rahmen",
+		"Hintergrundfarbe": "Hintergrundfarbe",
+		"Hintergrunddeckkraft (%)": "Hintergrunddeckkraft (%)",
+		"Rahmenfarbe": "Rahmenfarbe",
+		"Rahmendeckkraft (%)": "Rahmendeckkraft (%)",
+		"Rahmenstärke": "Rahmenstärke",
+		"Eckenradius": "Eckenradius",
+		"Schatten anzeigen": "Schatten anzeigen",
+		"Live-Verhalten": "Live-Verhalten",
+		"Punktanimation": "Punktanimation",
+		"Animationsdauer (ms)": "Animationsdauer (ms)",
+		"Zusätzliche Aktualisierung (s, 0 = aus)": "Zusätzliche Aktualisierung (s, 0 = aus)",
+		"Standardfarben": "Standardfarben",
+		"Theme-Farbe": "Theme-Farbe",
+		"Aktuelle Werte werden nur gelesen. Festwerte und Achsgrenzen sind in °C bzw. K.": "Aktuelle Werte werden nur gelesen. Festwerte und Achsgrenzen sind in °C bzw. K.",
+		"Kennlinienfeld nur für berechnete Modelle.": "Kennlinienfeld nur für berechnete Modelle.",
+		"Neue Stützpunkte müssen unterschiedliche Außentemperaturen besitzen.": "Neue Stützpunkte müssen unterschiedliche Außentemperaturen besitzen."
+	},
+	"en": {
+		"Heizkennlinie": "Heating curve",
+		"Außentemperatur": "Outdoor temperature",
+		"Vorlauftemperatur": "Flow temperature",
+		"Vorlauf Soll (Kennlinie)": "Curve flow target",
+		"Vorlauf Ist": "Actual flow",
+		"Abweichung": "Deviation",
+		"Neigung": "Slope",
+		"Niveau": "Level",
+		"Raum-Soll": "Room target",
+		"Sollpunkt": "Target point",
+		"Istpunkt": "Actual point",
+		"Keine gültige Heizkennlinie. Bitte Konfiguration und Entitäten prüfen.": "No valid curve. Check configuration and entities.",
+		"Außentemperatur nicht verfügbar.": "Outdoor temperature unavailable.",
+		"Vorlauf Ist nicht verfügbar.": "Actual flow unavailable.",
+		"Sollpunkt außerhalb des Diagramms.": "Target point outside chart.",
+		"Istpunkt außerhalb der Kennlinie oder nicht eindeutig.": "Actual point outside curve or ambiguous.",
+		"Istpunkt außerhalb des Diagramms.": "Actual point outside chart.",
+		"Allgemein": "General",
+		"Titel": "Title",
+		"Sprache": "Language",
+		"Automatisch": "Automatic",
+		"Hell": "Light",
+		"Dunkel": "Dark",
+		"Theme": "Theme",
+		"Einheit": "Unit",
+		"Diagrammhöhe (px)": "Chart height (px)",
+		"Titel anzeigen": "Show title",
+		"Temperaturübersicht anzeigen": "Show temperature summary",
+		"Heizparameter anzeigen": "Show heating parameters",
+		"Entitäten und Berechnung": "Entities and calculation",
+		"Berechnungsmodell": "Calculation model",
+		"Viessmann (Näherung)": "Viessmann (approximation)",
+		"Linear (Universal)": "Linear (universal)",
+		"Manuelle Stützpunkte": "Manual curve points",
+		"Sensorbasierte Stützpunkte": "Sensor-based curve points",
+		"Entität oder Festwert": "Entity or fixed value",
+		"Stützpunkte (Außen °C → Vorlauf °C oder Entität)": "Points (outdoor °C → flow °C or entity)",
+		"Stützpunkt hinzufügen": "Add point",
+		"Entfernen": "Remove",
+		"Achsen": "Axes",
+		"Außen Minimum (°C)": "Outdoor minimum (°C)",
+		"Außen Maximum (°C)": "Outdoor maximum (°C)",
+		"Kalt rechts": "Cold on right",
+		"X-Rasterabstand": "X tick spacing",
+		"Y-Rasterabstand": "Y tick spacing",
+		"Automatische Y-Skalierung": "Automatic Y scale",
+		"Vorlauf Minimum (°C)": "Flow minimum (°C)",
+		"Vorlauf Maximum (°C)": "Flow maximum (°C)",
+		"Achsentitel anzeigen": "Show axis titles",
+		"Achsenfarbe": "Axis color",
+		"Aktive Kennlinie": "Active curve",
+		"Farbe": "Color",
+		"Linienstärke": "Line width",
+		"Punktgröße": "Point size",
+		"Linienart": "Line style",
+		"Durchgezogen": "Solid",
+		"Gestrichelt": "Dashed",
+		"Gepunktet": "Dotted",
+		"Stützpunkte anzeigen": "Show curve points",
+		"Temperaturbeschriftungen anzeigen": "Show temperature labels",
+		"Kennlinienfeld": "Curve family",
+		"Anzeigen": "Show",
+		"Kurven oberhalb": "Curves above",
+		"Kurven unterhalb": "Curves below",
+		"Schrittweite der Neigung": "Slope step",
+		"Deckkraft (%)": "Opacity (%)",
+		"Neigung am Diagrammrand beschriften": "Label slope at chart edge",
+		"Gitter": "Grid",
+		"Horizontal": "Horizontal",
+		"Vertikal": "Vertical",
+		"Horizontale Hilfslinie": "Horizontal guide",
+		"Vertikale Hilfslinie": "Vertical guide",
+		"Vorlaufgrenzen": "Flow limits",
+		"Minimum": "Minimum",
+		"Maximum": "Maximum",
+		"Hintergrund und Rahmen": "Background and border",
+		"Hintergrundfarbe": "Background color",
+		"Hintergrunddeckkraft (%)": "Background opacity (%)",
+		"Rahmenfarbe": "Border color",
+		"Rahmendeckkraft (%)": "Border opacity (%)",
+		"Rahmenstärke": "Border width",
+		"Eckenradius": "Corner radius",
+		"Schatten anzeigen": "Show shadow",
+		"Live-Verhalten": "Live behavior",
+		"Punktanimation": "Point animation",
+		"Animationsdauer (ms)": "Animation duration (ms)",
+		"Zusätzliche Aktualisierung (s, 0 = aus)": "Extra refresh (s, 0 = off)",
+		"Standardfarben": "Default colors",
+		"Theme-Farbe": "Theme color",
+		"Aktuelle Werte werden nur gelesen. Festwerte und Achsgrenzen sind in °C bzw. K.": "Live values are read only. Fixed values and axis limits use °C or K.",
+		"Kennlinienfeld nur für berechnete Modelle.": "Curve family only for calculated models.",
+		"Neue Stützpunkte müssen unterschiedliche Außentemperaturen besitzen.": "Curve points need distinct outdoor temperatures."
+	},
+	"fr": {
+		"Heizkennlinie": "Courbe de chauffe",
+		"Außentemperatur": "Température extérieure",
+		"Vorlauftemperatur": "Température de départ",
+		"Vorlauf Soll (Kennlinie)": "Consigne de départ (courbe)",
+		"Vorlauf Ist": "Départ réel",
+		"Abweichung": "Écart",
+		"Neigung": "Pente",
+		"Niveau": "Décalage",
+		"Raum-Soll": "Consigne ambiante",
+		"Sollpunkt": "Point de consigne",
+		"Istpunkt": "Point réel",
+		"Keine gültige Heizkennlinie. Bitte Konfiguration und Entitäten prüfen.": "Courbe non valide. Vérifiez la configuration et les entités.",
+		"Außentemperatur nicht verfügbar.": "Température extérieure indisponible.",
+		"Vorlauf Ist nicht verfügbar.": "Départ réel indisponible.",
+		"Sollpunkt außerhalb des Diagramms.": "Point de consigne hors graphique.",
+		"Istpunkt außerhalb der Kennlinie oder nicht eindeutig.": "Point réel hors courbe ou ambigu.",
+		"Istpunkt außerhalb des Diagramms.": "Point réel hors graphique.",
+		"Allgemein": "Général",
+		"Titel": "Titre",
+		"Sprache": "Langue",
+		"Automatisch": "Automatique",
+		"Hell": "Clair",
+		"Dunkel": "Sombre",
+		"Theme": "Thème",
+		"Einheit": "Unité",
+		"Diagrammhöhe (px)": "Hauteur du graphique (px)",
+		"Titel anzeigen": "Afficher le titre",
+		"Temperaturübersicht anzeigen": "Afficher le résumé des températures",
+		"Heizparameter anzeigen": "Afficher les paramètres",
+		"Entitäten und Berechnung": "Entités et calcul",
+		"Berechnungsmodell": "Modèle de calcul",
+		"Viessmann (Näherung)": "Viessmann (approximation)",
+		"Linear (Universal)": "Linéaire (universel)",
+		"Manuelle Stützpunkte": "Points manuels",
+		"Sensorbasierte Stützpunkte": "Points issus de capteurs",
+		"Entität oder Festwert": "Entité ou valeur fixe",
+		"Stützpunkte (Außen °C → Vorlauf °C oder Entität)": "Points (extérieur °C → départ °C ou entité)",
+		"Stützpunkt hinzufügen": "Ajouter un point",
+		"Entfernen": "Supprimer",
+		"Achsen": "Axes",
+		"Außen Minimum (°C)": "Extérieur minimum (°C)",
+		"Außen Maximum (°C)": "Extérieur maximum (°C)",
+		"Kalt rechts": "Froid à droite",
+		"X-Rasterabstand": "Intervalle X",
+		"Y-Rasterabstand": "Intervalle Y",
+		"Automatische Y-Skalierung": "Échelle Y automatique",
+		"Vorlauf Minimum (°C)": "Départ minimum (°C)",
+		"Vorlauf Maximum (°C)": "Départ maximum (°C)",
+		"Achsentitel anzeigen": "Afficher titres des axes",
+		"Achsenfarbe": "Couleur des axes",
+		"Aktive Kennlinie": "Courbe active",
+		"Farbe": "Couleur",
+		"Linienstärke": "Épaisseur",
+		"Punktgröße": "Taille du point",
+		"Linienart": "Style de ligne",
+		"Durchgezogen": "Continu",
+		"Gestrichelt": "Tirets",
+		"Gepunktet": "Pointillé",
+		"Stützpunkte anzeigen": "Afficher les points",
+		"Temperaturbeschriftungen anzeigen": "Afficher les températures",
+		"Kennlinienfeld": "Famille de courbes",
+		"Anzeigen": "Afficher",
+		"Kurven oberhalb": "Courbes au-dessus",
+		"Kurven unterhalb": "Courbes au-dessous",
+		"Schrittweite der Neigung": "Pas de pente",
+		"Deckkraft (%)": "Opacité (%)",
+		"Neigung am Diagrammrand beschriften": "Afficher la pente au bord du graphique",
+		"Gitter": "Grille",
+		"Horizontal": "Horizontal",
+		"Vertikal": "Vertical",
+		"Horizontale Hilfslinie": "Guide horizontal",
+		"Vertikale Hilfslinie": "Guide vertical",
+		"Vorlaufgrenzen": "Limites de départ",
+		"Minimum": "Minimum",
+		"Maximum": "Maximum",
+		"Hintergrund und Rahmen": "Fond et bordure",
+		"Hintergrundfarbe": "Couleur de fond",
+		"Hintergrunddeckkraft (%)": "Opacité du fond (%)",
+		"Rahmenfarbe": "Couleur de bordure",
+		"Rahmendeckkraft (%)": "Opacité de bordure (%)",
+		"Rahmenstärke": "Épaisseur de bordure",
+		"Eckenradius": "Rayon des coins",
+		"Schatten anzeigen": "Afficher ombre",
+		"Live-Verhalten": "Comportement en direct",
+		"Punktanimation": "Animation du point",
+		"Animationsdauer (ms)": "Durée animation (ms)",
+		"Zusätzliche Aktualisierung (s, 0 = aus)": "Actualisation supplémentaire (s, 0 = arrêt)",
+		"Standardfarben": "Couleurs par défaut",
+		"Theme-Farbe": "Couleur du thème",
+		"Aktuelle Werte werden nur gelesen. Festwerte und Achsgrenzen sind in °C bzw. K.": "Les valeurs sont en lecture seule. Les constantes et limites sont en °C ou K.",
+		"Kennlinienfeld nur für berechnete Modelle.": "Famille de courbes uniquement pour les modèles calculés.",
+		"Neue Stützpunkte müssen unterschiedliche Außentemperaturen besitzen.": "Les points doivent avoir des températures extérieures distinctes."
+	},
+	"es": {
+		"Heizkennlinie": "Curva de calefacción",
+		"Außentemperatur": "Temperatura exterior",
+		"Vorlauftemperatur": "Temperatura de impulsión",
+		"Vorlauf Soll (Kennlinie)": "Consigna de impulsión (curva)",
+		"Vorlauf Ist": "Impulsión real",
+		"Abweichung": "Desviación",
+		"Neigung": "Pendiente",
+		"Niveau": "Desplazamiento",
+		"Raum-Soll": "Consigna ambiente",
+		"Sollpunkt": "Punto objetivo",
+		"Istpunkt": "Punto real",
+		"Keine gültige Heizkennlinie. Bitte Konfiguration und Entitäten prüfen.": "Curva no válida. Comprueba la configuración y las entidades.",
+		"Außentemperatur nicht verfügbar.": "Temperatura exterior no disponible.",
+		"Vorlauf Ist nicht verfügbar.": "Impulsión real no disponible.",
+		"Sollpunkt außerhalb des Diagramms.": "Punto objetivo fuera del gráfico.",
+		"Istpunkt außerhalb der Kennlinie oder nicht eindeutig.": "Punto real fuera de la curva o ambiguo.",
+		"Istpunkt außerhalb des Diagramms.": "Punto real fuera del gráfico.",
+		"Allgemein": "General",
+		"Titel": "Título",
+		"Sprache": "Idioma",
+		"Automatisch": "Automático",
+		"Hell": "Claro",
+		"Dunkel": "Oscuro",
+		"Theme": "Tema",
+		"Einheit": "Unidad",
+		"Diagrammhöhe (px)": "Altura del gráfico (px)",
+		"Titel anzeigen": "Mostrar título",
+		"Temperaturübersicht anzeigen": "Mostrar resumen de temperaturas",
+		"Heizparameter anzeigen": "Mostrar parámetros",
+		"Entitäten und Berechnung": "Entidades y cálculo",
+		"Berechnungsmodell": "Modelo de cálculo",
+		"Viessmann (Näherung)": "Viessmann (aproximación)",
+		"Linear (Universal)": "Lineal (universal)",
+		"Manuelle Stützpunkte": "Puntos manuales",
+		"Sensorbasierte Stützpunkte": "Puntos de sensores",
+		"Entität oder Festwert": "Entidad o valor fijo",
+		"Stützpunkte (Außen °C → Vorlauf °C oder Entität)": "Puntos (exterior °C → impulsión °C o entidad)",
+		"Stützpunkt hinzufügen": "Añadir punto",
+		"Entfernen": "Eliminar",
+		"Achsen": "Ejes",
+		"Außen Minimum (°C)": "Exterior mínima (°C)",
+		"Außen Maximum (°C)": "Exterior máxima (°C)",
+		"Kalt rechts": "Frío a la derecha",
+		"X-Rasterabstand": "Intervalo X",
+		"Y-Rasterabstand": "Intervalo Y",
+		"Automatische Y-Skalierung": "Escala Y automática",
+		"Vorlauf Minimum (°C)": "Impulsión mínima (°C)",
+		"Vorlauf Maximum (°C)": "Impulsión máxima (°C)",
+		"Achsentitel anzeigen": "Mostrar títulos de ejes",
+		"Achsenfarbe": "Color de ejes",
+		"Aktive Kennlinie": "Curva activa",
+		"Farbe": "Color",
+		"Linienstärke": "Grosor",
+		"Punktgröße": "Tamaño de punto",
+		"Linienart": "Estilo de línea",
+		"Durchgezogen": "Continua",
+		"Gestrichelt": "Discontinua",
+		"Gepunktet": "Punteada",
+		"Stützpunkte anzeigen": "Mostrar puntos",
+		"Temperaturbeschriftungen anzeigen": "Mostrar temperaturas",
+		"Kennlinienfeld": "Familia de curvas",
+		"Anzeigen": "Mostrar",
+		"Kurven oberhalb": "Curvas superiores",
+		"Kurven unterhalb": "Curvas inferiores",
+		"Schrittweite der Neigung": "Paso de pendiente",
+		"Deckkraft (%)": "Opacidad (%)",
+		"Neigung am Diagrammrand beschriften": "Mostrar pendiente en el borde del gráfico",
+		"Gitter": "Cuadrícula",
+		"Horizontal": "Horizontal",
+		"Vertikal": "Vertical",
+		"Horizontale Hilfslinie": "Guía horizontal",
+		"Vertikale Hilfslinie": "Guía vertical",
+		"Vorlaufgrenzen": "Límites de impulsión",
+		"Minimum": "Mínimo",
+		"Maximum": "Máximo",
+		"Hintergrund und Rahmen": "Fondo y borde",
+		"Hintergrundfarbe": "Color de fondo",
+		"Hintergrunddeckkraft (%)": "Opacidad de fondo (%)",
+		"Rahmenfarbe": "Color de borde",
+		"Rahmendeckkraft (%)": "Opacidad de borde (%)",
+		"Rahmenstärke": "Grosor de borde",
+		"Eckenradius": "Radio de esquinas",
+		"Schatten anzeigen": "Mostrar sombra",
+		"Live-Verhalten": "Comportamiento en directo",
+		"Punktanimation": "Animación del punto",
+		"Animationsdauer (ms)": "Duración animación (ms)",
+		"Zusätzliche Aktualisierung (s, 0 = aus)": "Actualización adicional (s, 0 = no)",
+		"Standardfarben": "Colores predeterminados",
+		"Theme-Farbe": "Color del tema",
+		"Aktuelle Werte werden nur gelesen. Festwerte und Achsgrenzen sind in °C bzw. K.": "Los valores son de solo lectura. Constantes y límites en °C o K.",
+		"Kennlinienfeld nur für berechnete Modelle.": "Familia de curvas solo para modelos calculados.",
+		"Neue Stützpunkte müssen unterschiedliche Außentemperaturen besitzen.": "Los puntos deben tener temperaturas exteriores distintas."
+	},
+	"it": {
+		"Heizkennlinie": "Curva di riscaldamento",
+		"Außentemperatur": "Temperatura esterna",
+		"Vorlauftemperatur": "Temperatura di mandata",
+		"Vorlauf Soll (Kennlinie)": "Mandata obiettivo (curva)",
+		"Vorlauf Ist": "Mandata reale",
+		"Abweichung": "Scostamento",
+		"Neigung": "Pendenza",
+		"Niveau": "Livello",
+		"Raum-Soll": "Obiettivo ambiente",
+		"Sollpunkt": "Punto obiettivo",
+		"Istpunkt": "Punto reale",
+		"Keine gültige Heizkennlinie. Bitte Konfiguration und Entitäten prüfen.": "Curva non valida. Controlla configurazione ed entità.",
+		"Außentemperatur nicht verfügbar.": "Temperatura esterna non disponibile.",
+		"Vorlauf Ist nicht verfügbar.": "Mandata reale non disponibile.",
+		"Sollpunkt außerhalb des Diagramms.": "Punto obiettivo fuori dal grafico.",
+		"Istpunkt außerhalb der Kennlinie oder nicht eindeutig.": "Punto reale fuori curva o ambiguo.",
+		"Istpunkt außerhalb des Diagramms.": "Punto reale fuori dal grafico.",
+		"Allgemein": "Generale",
+		"Titel": "Titolo",
+		"Sprache": "Lingua",
+		"Automatisch": "Automatico",
+		"Hell": "Chiaro",
+		"Dunkel": "Scuro",
+		"Theme": "Tema",
+		"Einheit": "Unità",
+		"Diagrammhöhe (px)": "Altezza del grafico (px)",
+		"Titel anzeigen": "Mostra titolo",
+		"Temperaturübersicht anzeigen": "Mostra riepilogo temperature",
+		"Heizparameter anzeigen": "Mostra parametri",
+		"Entitäten und Berechnung": "Entità e calcolo",
+		"Berechnungsmodell": "Modello di calcolo",
+		"Viessmann (Näherung)": "Viessmann (approssimazione)",
+		"Linear (Universal)": "Lineare (universale)",
+		"Manuelle Stützpunkte": "Punti manuali",
+		"Sensorbasierte Stützpunkte": "Punti da sensori",
+		"Entität oder Festwert": "Entità o valore fisso",
+		"Stützpunkte (Außen °C → Vorlauf °C oder Entität)": "Punti (esterna °C → mandata °C o entità)",
+		"Stützpunkt hinzufügen": "Aggiungi punto",
+		"Entfernen": "Rimuovi",
+		"Achsen": "Assi",
+		"Außen Minimum (°C)": "Esterna minima (°C)",
+		"Außen Maximum (°C)": "Esterna massima (°C)",
+		"Kalt rechts": "Freddo a destra",
+		"X-Rasterabstand": "Intervallo X",
+		"Y-Rasterabstand": "Intervallo Y",
+		"Automatische Y-Skalierung": "Scala Y automatica",
+		"Vorlauf Minimum (°C)": "Mandata minima (°C)",
+		"Vorlauf Maximum (°C)": "Mandata massima (°C)",
+		"Achsentitel anzeigen": "Mostra titoli assi",
+		"Achsenfarbe": "Colore assi",
+		"Aktive Kennlinie": "Curva attiva",
+		"Farbe": "Colore",
+		"Linienstärke": "Spessore",
+		"Punktgröße": "Dimensione punto",
+		"Linienart": "Stile linea",
+		"Durchgezogen": "Continua",
+		"Gestrichelt": "Tratteggiata",
+		"Gepunktet": "Punteggiata",
+		"Stützpunkte anzeigen": "Mostra punti",
+		"Temperaturbeschriftungen anzeigen": "Mostra temperature",
+		"Kennlinienfeld": "Famiglia di curve",
+		"Anzeigen": "Mostra",
+		"Kurven oberhalb": "Curve sopra",
+		"Kurven unterhalb": "Curve sotto",
+		"Schrittweite der Neigung": "Passo pendenza",
+		"Deckkraft (%)": "Opacità (%)",
+		"Neigung am Diagrammrand beschriften": "Mostra pendenza sul bordo del grafico",
+		"Gitter": "Griglia",
+		"Horizontal": "Orizzontale",
+		"Vertikal": "Verticale",
+		"Horizontale Hilfslinie": "Guida orizzontale",
+		"Vertikale Hilfslinie": "Guida verticale",
+		"Vorlaufgrenzen": "Limiti mandata",
+		"Minimum": "Minimo",
+		"Maximum": "Massimo",
+		"Hintergrund und Rahmen": "Sfondo e bordo",
+		"Hintergrundfarbe": "Colore sfondo",
+		"Hintergrunddeckkraft (%)": "Opacità sfondo (%)",
+		"Rahmenfarbe": "Colore bordo",
+		"Rahmendeckkraft (%)": "Opacità bordo (%)",
+		"Rahmenstärke": "Spessore bordo",
+		"Eckenradius": "Raggio angoli",
+		"Schatten anzeigen": "Mostra ombra",
+		"Live-Verhalten": "Comportamento live",
+		"Punktanimation": "Animazione del punto",
+		"Animationsdauer (ms)": "Durata animazione (ms)",
+		"Zusätzliche Aktualisierung (s, 0 = aus)": "Aggiornamento aggiuntivo (s, 0 = no)",
+		"Standardfarben": "Colori predefiniti",
+		"Theme-Farbe": "Colore tema",
+		"Aktuelle Werte werden nur gelesen. Festwerte und Achsgrenzen sind in °C bzw. K.": "Valori in sola lettura. Costanti e limiti in °C o K.",
+		"Kennlinienfeld nur für berechnete Modelle.": "Famiglia di curve solo per modelli calcolati.",
+		"Neue Stützpunkte müssen unterschiedliche Außentemperaturen besitzen.": "I punti devono avere temperature esterne distinte."
+	}
+};
+
+const LANGUAGES = Object.keys(TRANSLATIONS);
+
+const CARD_CSS = ":host\n{\n\tdisplay: block;\n\tmin-width: 0;\n}\nha-card\n{\n\tdisplay: block;\n\toverflow: hidden;\n\tpadding: 0;\n\tbox-sizing: border-box;\n}\n.wrap\n{\n\tpadding: 12px 12px 7px;\n\tmin-width: 0;\n}\n.title\n{\n\tfont-size: var(--hc-title-size,16px);\n\tfont-weight: var(--hc-title-weight,400);\n\tline-height: 1.35;\n\tmargin: 0 3px 4px;\n\toverflow-wrap: anywhere;\n}\n.chart\n{\n\twidth: 100%;\n\tdisplay: block;\n\toverflow: hidden;\n}\nsvg\n{\n\tdisplay: block;\n\twidth: 100%;\n\toverflow: hidden;\n\tfont-family: inherit;\n}\n.readouts\n{\n\tdisplay: flex;\n\tflex-wrap: wrap;\n\tgap: 0 12px;\n}\n.values\n{\n\tdisplay: flex;\n\tflex: 1 1 220px;\n\tmin-width: 0;\n\tflex-wrap: wrap;\n\tgap: 6px 12px;\n\tjustify-content: space-around;\n\ttext-align: center;\n\tpadding: 5px 2px 6px;\n}\n.summary.expanded\n{\n\tflex-basis: 300px;\n}\n.values[hidden],.title[hidden],.note[hidden]\n{\n\tdisplay: none;\n}\n.value\n{\n\tmin-width: 64px;\n\tflex: 1;\n}\n.value small\n{\n\tdisplay: block;\n\tfont-size: 11px;\n\topacity: .88;\n\tline-height: 1.3;\n}\n.value.live small\n{\n\topacity: 1;\n\tfont-weight: 500;\n}\n.value.live strong\n{\n\tfont-variant-numeric: tabular-nums;\n}\n.value strong\n{\n\tdisplay: block;\n\tfont-size: 16px;\n\tfont-weight: 600;\n\twhite-space: nowrap;\n\tline-height: 1.4;\n}\n.note\n{\n\tfont-size: 11px;\n\topacity: .85;\n\tline-height: 1.4;\n\tpadding: 3px 3px 6px;\n}\n.marker\n{\n\twill-change: transform;\n}\n.marker[visibility=hidden]\n{\n\ttransition: none!important;\n}\n@media(prefers-reduced-motion:reduce)\n{\n\t.marker\n\t{\n\t\ttransition: none!important;\n\t}\n}\n";
+
+const EDITOR_CSS = ":host\n{\n\tdisplay: block;\n\tcolor: var(--primary-text-color,#333);\n\tfont-family: inherit;\n\tfont-size: 14px;\n\tmin-width: 0;\n}\n*\n{\n\tbox-sizing: border-box;\n}\ndetails\n{\n\tborder: 1px solid var(--divider-color,#8885);\n\tborder-radius: 8px;\n\tmargin: 0 0 9px;\n\tbackground: var(--card-background-color,transparent);\n\toverflow: hidden;\n}\nsummary\n{\n\tcursor: pointer;\n\tpadding: 12px;\n\tfont-weight: 600;\n\tuser-select: none;\n\tlist-style-position: inside;\n}\ndetails[open] summary\n{\n\tborder-bottom: 1px solid var(--divider-color,#8885);\n}\n.fields\n{\n\tdisplay: grid;\n\tgrid-template-columns: repeat(auto-fit,minmax(min(100%,170px),1fr));\n\tgap: 12px;\n\tpadding: 12px;\n}\n.field,.color\n{\n\tdisplay: flex;\n\tflex-direction: column;\n\tgap: 4px;\n\tmin-width: 0;\n}\n.field span,.color span\n{\n\tfont-size: 12px;\n\tcolor: var(--secondary-text-color,#888);\n}\ninput:not([type=checkbox]),select,button\n{\n\tfont: inherit;\n\tcolor: var(--primary-text-color,#333);\n\tmin-width: 0;\n\tbackground: var(--input-fill-color,var(--secondary-background-color,transparent));\n\tborder: 1px solid var(--divider-color,#8886);\n\tborder-radius: 6px;\n\tpadding: 8px;\n\twidth: 100%;\n\toutline-offset: 2px;\n\tmin-height: 36px;\n}\ninput[type=color]\n{\n\tpadding: 3px;\n\tflex: 0 0 42px;\n\tcursor: pointer;\n}\nselect option\n{\n\tbackground: var(--card-background-color,#fff);\n\tcolor: var(--primary-text-color,#333);\n}\nbutton\n{\n\tcursor: pointer;\n\tbackground: transparent;\n\tcolor: var(--primary-color,inherit);\n}\nbutton:hover\n{\n\tbackground: var(--secondary-background-color,#8881);\n}\n.check\n{\n\tdisplay: flex;\n\talign-items: center;\n\tgap: 8px;\n\tmin-height: 36px;\n\tcursor: pointer;\n\tfont-size: 13px;\n}\n.check input\n{\n\taccent-color: var(--primary-color,#039be5);\n\twidth: 18px;\n\theight: 18px;\n\tflex-shrink: 0;\n}\n.color div\n{\n\tdisplay: flex;\n\talign-items: center;\n\tgap: 6px;\n}\n.small\n{\n\tfont-size: 11px;\n\tpadding: 4px;\n}\n.point-editor\n{\n\tgrid-column: 1/-1;\n\tdisplay: grid;\n\tgap: 6px;\n}\n.point-row\n{\n\tdisplay: grid;\n\tgrid-template-columns: minmax(65px,1fr) minmax(100px,3fr) 36px;\n\tgap: 5px;\n}\n.point-row button\n{\n\tpadding: 0;\n\tfont-size: 22px;\n}\n.param-editor\n{\n\tgrid-column: 1/-1;\n\tdisplay: grid;\n\tgrid-template-columns: repeat(auto-fit,minmax(min(100%,160px),1fr));\n\tgap: 7px 12px;\n\tborder-top: 1px solid var(--divider-color,#8883);\n\tpadding-top: 10px;\n}\n.param-editor strong\n{\n\tgrid-column: 1/-1;\n\tfont-size: 13px;\n\tfont-weight: 600;\n}\n.hint,small\n{\n\tfont-size: 12px;\n\tline-height: 1.45;\n\tcolor: var(--secondary-text-color,#888);\n}\n.hint\n{\n\tmargin: 8px 0 12px;\n}\n.full\n{\n\tgrid-column: 1/-1;\n}\nha-entity-picker\n{\n\twidth: 100%;\n\tmin-width: 0;\n}\n";
+
+const CARD_HTML = "<ha-card><div class=\"wrap\"><div class=\"title\"></div><div class=\"chart\"><svg role=\"img\" xmlns=\"http://www.w3.org/2000/svg\"></svg></div><div class=\"readouts\"><div class=\"values summary\" hidden></div><div class=\"values parameters\" hidden></div></div><div class=\"note\" hidden aria-live=\"polite\"></div></div></ha-card>";
+
+/*
+ * constants.js
+ * Card identifiers, default configuration, and theme palettes.
+ * Built into ha-heating-curve-monitor-card.js; see docs/ARCHITECTURE.md.
+ */
+
+const VERSION = '1.4.2';
+const TYPE = 'ha-heating-curve-monitor-card';
+const EDITOR = `${TYPE}-editor`;
+const DEFAULT_CONFIG = {
+	type: `custom:${TYPE}`,
+	title: '',
+	language: 'auto',
+	theme: 'auto',
+	unit: 'auto',
+	outdoor_temperature: '',
+	flow_temperature: '',
+	height: 290,
+	show_title: true,
+	show_summary: false,
+	show_flow_values: true,
+	show_parameters: false,
+	title_font_size: 16,
+	title_font_weight: 400,
+	show_curve_points: true,
+	show_curve_values: true,
+	curve: {
+		mode: 'calculated',
+		model: 'viessmann',
+		slope: .7,
+		level: 0,
+		room_target: 20,
+		slope_entity: '',
+		level_entity: '',
+		room_target_entity: '',
+		points: {},
+		color: '',
+		stroke_width: 2.8,
+		point_size: 3.2,
+		line_style: 'solid',
+	},
+	axes: {
+		outdoor_min: -30,
+		outdoor_max: 20,
+		reverse: true,
+		x_step: 5,
+		flow_auto: true,
+		flow_min: 0,
+		flow_max: 80,
+		y_step: 10,
+		text_color: '',
+		show_titles: true,
+	},
+	background_curves: {
+		enabled: true,
+		above: 3,
+		below: 3,
+		step: .2,
+		color: '',
+		opacity: .48,
+		stroke_width: 1,
+		line_style: 'solid',
+		show_labels: true,
+		label_opacity: .85,
+	},
+	grid: {
+		enabled: true,
+		horizontal: true,
+		vertical: true,
+		color: '',
+		opacity: .08,
+		stroke_width: 1,
+		line_style: 'solid',
+	},
+	target: {
+		enabled: true,
+		color: '',
+		point_size: 5.5,
+		horizontal: true,
+		vertical: true,
+		line_style: 'solid',
+		stroke_width: 1.3,
+	},
+	actual: {
+		enabled: true,
+		color: '',
+		point_size: 5.5,
+		horizontal: false,
+		vertical: false,
+		line_style: 'solid',
+		stroke_width: 1.3,
+	},
+	limits: {
+		enabled: false,
+		min: '',
+		max: '',
+		color: '',
+		stroke_width: 1,
+		line_style: 'dashed',
+	},
+	animation: true,
+	animation_ms: 350,
+	refresh_interval: 60,
+	background_color: '',
+	background_opacity: 0,
+	border_color: '',
+	border_opacity: 14,
+	border_width: 1,
+	border_radius: 14,
+	show_shadow: true,
+	shadow_color: '',
+	shadow_opacity: '',
+	shadow_blur: 6,
+	shadow_spread: 0,
+	shadow_x: 0,
+	shadow_y: 0,
+};
+const THEME_PALETTES = {
+	light: {
+		curve: '#d93616',
+		target: '#906000',
+		actual: '#1268c4',
+		family: '#696969',
+		grid: '#000000',
+		axis: '#525252',
+		limit: '#777777',
+		background: '#ffffff',
+		border: '#000000',
+		shadow: '#000000',
+		shadowOpacity: 20,
+	},
+	dark: {
+		curve: '#ff5438',
+		target: '#f4d35e',
+		actual: '#4da3ff',
+		family: '#a0a5a5',
+		grid: '#ffffff',
+		axis: '#b8b8b8',
+		limit: '#a0a5a5',
+		background: '#202529',
+		border: '#ffffff',
+		shadow: '#000000',
+		shadowOpacity: 100,
+	},
+};
+const PARAMETER_KEYS = ['slope', 'level', 'room_target'];
+
+/*
+ * core.js
+ * Generic parsing, escaping and numeric utilities.
+ * Built into ha-heating-curve-monitor-card.js; see docs/ARCHITECTURE.md.
+ */
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     escapeHtml
+// Date:         2026-12-22
+// Return Value: string
+// Comments:     Escape text for safe insertion into HTML or SVG.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function escapeHtml(vValue)
+{
+	return String(vValue ?? '').replace(/[&<>"']/g, sCharacter => ({
+		'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+	}[sCharacter]));
+}
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     parseFiniteNumber
+// Date:         2026-12-22
+// Return Value: number | null
+// Comments:     Parse finite numbers and decimal-comma input; reject empty or invalid states.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+const parseFiniteNumber = vRaw =>
+{
+	if (typeof vRaw === 'number')
+	{
+		return Number.isFinite(vRaw) ? vRaw : null;
+	}
+	if (typeof vRaw !== 'string' || !vRaw.trim())
+	{
+		return null;
+	}
+	const dParsed = Number(vRaw.trim().replace(',', '.'));
+	return Number.isFinite(dParsed) ? dParsed : null;
+};
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     clampNumber
+// Date:         2026-12-22
+// Return Value: number
+// Comments:     Restrict a numeric value to the inclusive bounds.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function clampNumber(dValue, dMinimum, dMaximum)
+{
+	return Math.min(dMaximum, Math.max(dMinimum, dValue));
+}
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     boundedNumber
+// Date:         2026-12-22
+// Return Value: number
+// Comments:     Parse a value, apply its explicit default, and clamp to the permitted range.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function boundedNumber(vRaw, dDefault, dMinimum, dMaximum)
+{
+	return clampNumber(parseFiniteNumber(vRaw) ?? dDefault, dMinimum, dMaximum);
+}
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     roundToPrecision
+// Date:         2026-12-22
+// Return Value: number
+// Comments:     Round a number to the requested decimal precision.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function roundToPrecision(dValue, iPrecision = 6)
+{
+	return Math.round(dValue * 10 ** iPrecision) / 10 ** iPrecision;
+}
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     cloneValue
+// Date:         2026-12-22
+// Return Value: object | value
+// Comments:     Deep-copy JSON-compatible configuration without mutating the source.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function cloneValue(vValue)
+{
+	return JSON.parse(JSON.stringify(vValue));
+}
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     isObject
+// Date:         2026-12-22
+// Return Value: boolean | value
+// Comments:     Check for a non-array object; preserve the original truthiness contract.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function isObject(vValue)
+{
+	return vValue && typeof vValue === 'object' && !Array.isArray(vValue);
+}
+
+/*
+ * i18n.js
+ * Locale selection and translation lookup.
+ * Built into ha-heating-curve-monitor-card.js; see docs/ARCHITECTURE.md.
+ */
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     getLanguage
+// Date:         2026-12-22
+// Return Value: string
+// Comments:     Resolve the configured or Home Assistant language; fall back to English.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function getLanguage(oHass, oConfig)
+{
+	//+++++++++++++++++++++++
+	// Local variables
+	//+++++++++++++++++++++++
+	const sLanguage = String(oConfig?.language === 'auto' ? (oHass?.locale?.language || oHass?.language || 'en') : (oConfig?.language || 'en')).toLowerCase().split(/[-_]/)[0];
+	return LANGUAGES.includes(sLanguage) ? sLanguage : 'en';
+}
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     translate
+// Date:         2026-12-22
+// Return Value: string
+// Comments:     Return a localized message, using the original German key as fallback.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function translate(sLanguage, sMessage)
+{
+	return TRANSLATIONS[sLanguage]?.[sMessage] || sMessage;
+}
+
+/*
+ * config.js
+ * Saved configuration normalization and range validation.
+ * Built into ha-heating-curve-monitor-card.js; see docs/ARCHITECTURE.md.
+ */
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     normalizeParameterInputs
+// Date:         2026-12-22
+// Return Value: object
+// Comments:     Normalize entity IDs and distinguish an explicit fallback from an absent fallback.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function normalizeParameterInputs(oInput = {})
+{
+	if (!isObject(oInput.curve))
+	{
+		return oInput;
+	}
+	const oCurve = { ...oInput.curve };
+	for (const sKey of PARAMETER_KEYS)
+	{
+		const sEntityKey = `${sKey}_entity`;
+		if (typeof oCurve[sEntityKey] === 'string' && oCurve[sEntityKey].trim())
+		{
+			oCurve[sEntityKey] = oCurve[sEntityKey].trim();
+			if (!Object.prototype.hasOwnProperty.call(oCurve, sKey))
+			{
+				oCurve[sKey] = '';
+			}
+		}
+	}
+	return { ...oInput, curve: oCurve };
+}
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     config
+// Date:         2026-12-22
+// Return Value: object
+// Comments:     Merge saved settings with defaults and sanitize display bounds without changing schema.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function config(oInput = {})
+{
+	if (oInput.type !== undefined && oInput.type !== `custom:${TYPE}`)
+	{
+		throw new Error(`Unsupported card type: ${oInput.type}`);
+	}
+	oInput = normalizeParameterInputs(oInput);
+	const oConfig = { ...cloneValue(DEFAULT_CONFIG), ...oInput, type: `custom:${TYPE}` };
+	for (const sSection of [
+		'curve', 'axes', 'background_curves', 'grid', 'target', 'actual', 'limits'
+	])
+	{
+		oConfig[sSection] = { ...cloneValue(DEFAULT_CONFIG[sSection]), ...(isObject(oInput[sSection]) ? oInput[sSection] : {}) };
+	}
+	if (!['calculated', 'manual', 'sensor'].includes(oConfig.curve.mode))
+	{
+		oConfig.curve.mode = 'calculated';
+	}
+	if (!['linear', 'viessmann'].includes(oConfig.curve.model))
+	{
+		oConfig.curve.model = 'viessmann';
+	}
+	oConfig.axes.outdoor_min = boundedNumber(oConfig.axes.outdoor_min, -30, -150, 149);
+	oConfig.axes.outdoor_max = boundedNumber(oConfig.axes.outdoor_max, 20, -149, 150);
+	if (oConfig.axes.outdoor_min >= oConfig.axes.outdoor_max)
+	{
+		oConfig.axes.outdoor_min = -30;
+		oConfig.axes.outdoor_max = 20;
+	}
+	oConfig.axes.flow_min = boundedNumber(oConfig.axes.flow_min, 0, -100, 299);
+	oConfig.axes.flow_max = boundedNumber(oConfig.axes.flow_max, 80, -99, 300);
+	if (oConfig.axes.flow_min >= oConfig.axes.flow_max)
+	{
+		oConfig.axes.flow_min = 0;
+		oConfig.axes.flow_max = 80;
+	}
+	oConfig.axes.x_step = boundedNumber(oConfig.axes.x_step, 5, .1, 100);
+	oConfig.axes.y_step = boundedNumber(oConfig.axes.y_step, 10, .1, 100);
+	oConfig.height = boundedNumber(oConfig.height, 290, 180, 800);
+	oConfig.refresh_interval = boundedNumber(oConfig.refresh_interval, 60, 0, 3600);
+	oConfig.animation_ms = boundedNumber(oConfig.animation_ms, 350, 0, 2000);
+	oConfig.background_curves.above = Math.round(boundedNumber(oConfig.background_curves.above, 3, 0, 5));
+	oConfig.background_curves.below = Math.round(boundedNumber(oConfig.background_curves.below, 3, 0, 5));
+	oConfig.background_curves.step = boundedNumber(oConfig.background_curves.step, .2, .01, 2);
+	for (const sSection of ['background_curves', 'grid'])
+	{
+		oConfig[sSection].opacity = boundedNumber(oConfig[sSection].opacity, DEFAULT_CONFIG[sSection].opacity, 0, 1);
+	}
+	oConfig.background_curves.label_opacity = boundedNumber(oConfig.background_curves.label_opacity, .85, 0, 1);
+	for (const sSection of [
+		'curve', 'target', 'actual', 'limits', 'grid', 'background_curves'
+	])
+	{
+		oConfig[sSection].stroke_width = boundedNumber(oConfig[sSection].stroke_width, DEFAULT_CONFIG[sSection].stroke_width, .2, 8);
+		if ('point_size' in oConfig[sSection])
+		{
+			oConfig[sSection].point_size = boundedNumber(oConfig[sSection].point_size, DEFAULT_CONFIG[sSection].point_size, 1, 16);
+		}
+		if (!['solid', 'dashed', 'dotted'].includes(oConfig[sSection].line_style))
+		{
+			oConfig[sSection].line_style = 'solid';
+		}
+	}
+	for (const sSection of ['background_opacity', 'border_opacity'])
+	{
+		oConfig[sSection] = boundedNumber(oConfig[sSection], DEFAULT_CONFIG[sSection], 0, 100);
+	}
+	oConfig.border_width = boundedNumber(oConfig.border_width, DEFAULT_CONFIG.border_width, 0, 8);
+	oConfig.border_radius = boundedNumber(oConfig.border_radius, DEFAULT_CONFIG.border_radius, 0, 50);
+	oConfig.shadow_opacity = parseFiniteNumber(oConfig.shadow_opacity) === null ? '' : boundedNumber(oConfig.shadow_opacity, 100, 0, 100);
+	oConfig.shadow_blur = boundedNumber(oConfig.shadow_blur, 6, 0, 40);
+	oConfig.shadow_spread = boundedNumber(oConfig.shadow_spread, 0, -10, 20);
+	oConfig.shadow_x = boundedNumber(oConfig.shadow_x, 0, -20, 20);
+	oConfig.shadow_y = boundedNumber(oConfig.shadow_y, 0, -20, 20);
+	oConfig.title_font_size = boundedNumber(oConfig.title_font_size, 16, 12, 30);
+	oConfig.title_font_weight = [400, 500, 600, 700].includes(Number(oConfig.title_font_weight)) ? Number(oConfig.title_font_weight) : 400;
+	return oConfig;
+}
+
+/*
+ * heating-curve.js
+ * Read-only heating curve engine, temperature conversion and entity resolution.
+ * Built into ha-heating-curve-monitor-card.js; see docs/ARCHITECTURE.md.
+ */
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     calculate
+// Date:         2026-12-22
+// Return Value: number
+// Comments:     Calculate the raw linear or fitted Viessmann reference curve in degrees Celsius.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function calculate(dOutdoor, dSlope, dLevel, dRoomTarget, sModel = 'viessmann')
+{
+	//+++++++++++++++++++++++
+	// Local variables
+	//+++++++++++++++++++++++
+	const dTemperatureDifference = dRoomTarget - dOutdoor;
+	// Viessmann is an empirical reference fit, not a manufacturer control formula.
+	// Keep the arithmetic order identical to the validated v1.4.1 calculation.
+	const dCurveFactor = sModel === 'linear'
+		? dTemperatureDifference
+		: 1.4347 * dTemperatureDifference
+			- .021 * dTemperatureDifference * dTemperatureDifference
+			+ .0002479 * dTemperatureDifference * dTemperatureDifference * dTemperatureDifference;
+
+	return dRoomTarget + dLevel + dSlope * dCurveFactor;
+}
+// ViCare display convention: whole-degree flow values at fixed 10°C outdoor anchors.
+// Interpolation is never rounded; the raw polynomial remains available for reference.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     displayCurveValue
+// Date:         2026-12-22
+// Return Value: number
+// Comments:     Interpolate rounded 10-degree ViCare anchors; keep the linear model exact.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function displayCurveValue(dOutdoor, dSlope, dLevel, dRoomTarget, sModel = 'viessmann')
+{
+	if (sModel === 'linear')
+	{
+		return calculate(dOutdoor, dSlope, dLevel, dRoomTarget, sModel);
+	}
+	const dLowerAnchor = Math.floor(dOutdoor / 10) * 10;
+	const dUpperAnchor = dLowerAnchor + 10;
+	const dLowerFlow = Math.round(calculate(dLowerAnchor, dSlope, dLevel, dRoomTarget, sModel));
+	const dUpperFlow = Math.round(calculate(dUpperAnchor, dSlope, dLevel, dRoomTarget, sModel));
+	return dLowerFlow + (dUpperFlow - dLowerFlow) * (dOutdoor - dLowerAnchor) / 10;
+}
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     calculatedPoints
+// Date:         2026-12-22
+// Return Value: Array
+// Comments:     Generate fixed outdoor anchors and include the actual configured axis boundaries.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function calculatedPoints(dOutdoorMin, dOutdoorMax, dSlope, dLevel, dRoomTarget, sModel = 'viessmann')
+{
+	if (dOutdoorMax <= dOutdoorMin)
+	{
+		return [];
+	}
+	const aOutdoorValues = [dOutdoorMin];
+	for (let dOutdoor = Math.floor(dOutdoorMin / 10) * 10 + 10; dOutdoor < dOutdoorMax; dOutdoor += 10)
+	{
+		aOutdoorValues.push(dOutdoor);
+	}
+	aOutdoorValues.push(dOutdoorMax);
+	return aOutdoorValues.map(dOutdoor => ({ x: dOutdoor, y: displayCurveValue(dOutdoor, dSlope, dLevel, dRoomTarget, sModel) }));
+}
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     toC
+// Date:         2026-12-22
+// Return Value: number
+// Comments:     Convert Fahrenheit readings or temperature differences into Celsius / kelvin.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function toC(dTemperature, sUnit, bDelta = false)
+{
+	return /^(°?F|fahrenheit)$/i.test(String(sUnit || '').trim()) ? (dTemperature - (bDelta ? 0 : 32)) * 5 / 9 : dTemperature;
+}
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     fromC
+// Date:         2026-12-22
+// Return Value: number
+// Comments:     Convert the internal Celsius value to the selected display unit.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function fromC(dTemperature, sUnit, bDelta = false)
+{
+	return sUnit === 'F' ? dTemperature * 9 / 5 + (bDelta ? 0 : 32) : dTemperature;
+}
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     resolve
+// Date:         2026-12-22
+// Return Value: number | null
+// Comments:     Read a fixed value or an existing HA entity; unavailable inputs stay missing.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function resolve(oHass, vReference, sKind = 'temp')
+{
+	//+++++++++++++++++++++++
+	// Local variables
+	//+++++++++++++++++++++++
+	const dFixed = parseFiniteNumber(vReference);
+	if (dFixed !== null)
+	{
+		return dFixed;
+	}
+	if (typeof vReference !== 'string' || !vReference.trim())
+	{
+		return null;
+	}
+	const oState = oHass?.states?.[vReference.trim()];
+	const dValue = parseFiniteNumber(oState?.state);
+	return dValue === null ? null : sKind === 'slope' ? dValue : toC(dValue, oState?.attributes?.unit_of_measurement, sKind === 'delta');
+}
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     normalizePoints
+// Date:         2026-12-22
+// Return Value: Array | null
+// Comments:     Resolve, sort and validate manual or entity-based reference points.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function normalizePoints(vRaw, oHass)
+{
+	//+++++++++++++++++++++++
+	// Local variables
+	//+++++++++++++++++++++++
+	const aEntries = Array.isArray(vRaw) ? vRaw.map(oPoint => [oPoint?.outdoor, oPoint?.flow]) : Object.entries(isObject(vRaw) ? vRaw : {});
+	const aPoints = aEntries.map(([vOutdoor, vFlow]) => ({ x: parseFiniteNumber(vOutdoor), y: resolve(oHass, vFlow) })).sort((oFirstPoint, oSecondPoint) => (oFirstPoint.x ?? 0) - (oSecondPoint.x ?? 0));
+	if (aPoints.length < 2 || aPoints.some(oPoint => oPoint.x === null || oPoint.y === null) || aPoints.some((oPoint, iIndex) => iIndex && oPoint.x === aPoints[iIndex - 1].x))
+	{
+		return null;
+	}
+	return aPoints;
+}
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     interpolate
+// Date:         2026-12-22
+// Return Value: number | null
+// Comments:     Interpolate within the supplied points; never extrapolate past their endpoints.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function interpolate(aPoints, dOutdoor)
+{
+	if (!aPoints || dOutdoor < aPoints[0].x || dOutdoor > aPoints.at(-1).x)
+	{
+		return null;
+	}
+	for (let iIndex = 1; iIndex < aPoints.length; iIndex++)
+	{
+		const oPrevious = aPoints[iIndex - 1];
+		const oNext = aPoints[iIndex];
+		if (dOutdoor <= oNext.x)
+		{
+			return oPrevious.y + (oNext.y - oPrevious.y) * (dOutdoor - oPrevious.x) / (oNext.x - oPrevious.x);
+		}
+	}
+	return null;
+}
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     inversePoints
+// Date:         2026-12-22
+// Return Value: number | null
+// Comments:     Find the unique outdoor coordinate for a flow value; reject ambiguous intersections.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function inversePoints(aPoints, dFlow)
+{
+	if (!aPoints)
+	{
+		return null;
+	}
+	const aIntersections = [];
+	const dEpsilon = 1e-8;
+	for (let iIndex = 1; iIndex < aPoints.length; iIndex++)
+	{
+		const oPrevious = aPoints[iIndex - 1];
+		const oNext = aPoints[iIndex];
+		if (Math.abs(oPrevious.y - oNext.y) < dEpsilon)
+		{
+			if (Math.abs(dFlow - oPrevious.y) < dEpsilon)
+			{
+				return null;
+			}
+			continue;
+		}
+		if (dFlow >= Math.min(oPrevious.y, oNext.y) - dEpsilon && dFlow <= Math.max(oPrevious.y, oNext.y) + dEpsilon)
+		{
+			const dOutdoor = oPrevious.x + (oNext.x - oPrevious.x) * (dFlow - oPrevious.y) / (oNext.y - oPrevious.y);
+			if (!aIntersections.some(dIntersection => Math.abs(dIntersection - dOutdoor) < dEpsilon))
+			{
+				aIntersections.push(dOutdoor);
+			}
+		}
+	}
+	return aIntersections.length === 1 ? aIntersections[0] : null;
+}
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     inverseCalculated
+// Date:         2026-12-22
+// Return Value: number | null
+// Comments:     Invert a monotonic calculated function by bisection; reject flat or out-of-range values.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function inverseCalculated(fnCurve, dFlow, dMinimum, dMaximum)
+{
+	//+++++++++++++++++++++++
+	// Local variables
+	//+++++++++++++++++++++++
+	const dLowValue = fnCurve(dMinimum);
+	const dHighValue = fnCurve(dMaximum);
+	if (!Number.isFinite(dLowValue) || !Number.isFinite(dHighValue) || Math.abs(dLowValue - dHighValue) < 1e-9 || dFlow < Math.min(dLowValue, dHighValue) - 1e-8 || dFlow > Math.max(dLowValue, dHighValue) + 1e-8)
+	{
+		return null;
+	}
+	const bIncreasing = dHighValue > dLowValue;
+	for (let iIndex = 0; iIndex < 55; iIndex++)
+	{
+		const dMiddle = (dMinimum + dMaximum) / 2;
+		if ((fnCurve(dMiddle) < dFlow) === bIncreasing)
+		{
+			dMinimum = dMiddle;
+		}
+		else
+		{
+			dMaximum = dMiddle;
+		}
+	}
+	return (dMinimum + dMaximum) / 2;
+}
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     familySlopes
+// Date:         2026-12-22
+// Return Value: Array
+// Comments:     Calculate neighboring valid slope values around the active curve.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function familySlopes(dActiveSlope, oSettings)
+{
+	//+++++++++++++++++++++++
+	// Local variables
+	//+++++++++++++++++++++++
+	const aResult = [];
+	for (let iOffset = -oSettings.below; iOffset <= oSettings.above; iOffset++)
+	{
+		if (!iOffset)
+		{
+			continue;
+		}
+		const dSlope = roundToPrecision(dActiveSlope + iOffset * oSettings.step);
+		if (dSlope >= .1 && dSlope <= 10)
+		{
+			aResult.push(dSlope);
+		}
+	}
+	return aResult;
+}
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     resolveParameter
+// Date:         2026-12-22
+// Return Value: object
+// Comments:     Prefer a valid entity reading, then an explicitly configured fixed fallback.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function resolveParameter(oConfig, oHass, sKey, sKind)
+{
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     fnIsValid
+	// Date:         2026-12-22
+	// Return Value: boolean
+	// Comments:     Check the resolved parameter, including the permitted slope range.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	//+++++++++++++++++++++++
+	// Local variables
+	//+++++++++++++++++++++++
+	const fnIsValid = dValue => dValue !== null && (sKind !== 'slope' || (dValue >= 0 && dValue <= 10));
+	const vEntity = oConfig.curve[`${sKey}_entity`];
+	const dFixed = parseFiniteNumber(oConfig.curve[sKey]);
+	if (vEntity)
+	{
+		const oState = typeof vEntity === 'string' ? oHass?.states?.[vEntity.trim()] : null;
+		const dValue = parseFiniteNumber(oState?.state);
+		const dLive = dValue === null ? null : sKind === 'slope' ? dValue : toC(dValue, oState?.attributes?.unit_of_measurement, sKind === 'delta');
+		if (fnIsValid(dLive))
+		{
+			return { value: dLive, fallback: false };
+		}
+		return { value: fnIsValid(dFixed) ? dFixed : null, fallback: fnIsValid(dFixed) };
+	}
+	return { value: fnIsValid(dFixed) ? dFixed : null, fallback: false };
+}
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     buildModel
+// Date:         2026-12-22
+// Return Value: object | null
+// Comments:     Build the active curve and its inverse from calculated, manual or sensor inputs.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function buildModel(oConfig, oHass)
+{
+	if (oConfig.curve.mode === 'calculated')
+	{
+		const aParameters = [
+			resolveParameter(oConfig, oHass, 'slope', 'slope'), resolveParameter(oConfig, oHass, 'level', 'delta'), resolveParameter(oConfig, oHass, 'room_target', 'temp')
+		];
+		const [dSlope, dLevel, dRoomTarget] = aParameters.map(oParameter => oParameter.value);
+		if (dSlope === null || dLevel === null || dRoomTarget === null)
+		{
+			return null;
+		}
+		const aFallbacks = PARAMETER_KEYS.filter((_unused, iIndex) => aParameters[iIndex].fallback);
+		const dOutdoorMin = oConfig.axes.outdoor_min;
+		const dOutdoorMax = oConfig.axes.outdoor_max;
+		const aPoints = calculatedPoints(dOutdoorMin, dOutdoorMax, dSlope, dLevel, dRoomTarget, oConfig.curve.model);
+		//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+		// Function:     fnCurve
+		// Date:         2026-12-22
+		// Return Value: number | null
+		// Comments:     Evaluate the current curve at an outdoor coordinate.
+		//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+		const fnCurve = dOutdoor => displayCurveValue(dOutdoor, dSlope, dLevel, dRoomTarget, oConfig.curve.model);
+		return {
+			slope: dSlope, level: dLevel, room: dRoomTarget, fallbacks: aFallbacks, fn: fnCurve, lo: dOutdoorMin, hi: dOutdoorMax, points: aPoints, inverse: dFlow => inversePoints(aPoints, dFlow)
+		};
+	}
+	const aPoints = normalizePoints(oConfig.curve.points, oHass);
+	if (!aPoints)
+	{
+		return null;
+	}
+
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     fnCurve
+	// Date:         2026-12-22
+	// Return Value: number | null
+	// Comments:     Evaluate the current curve at an outdoor coordinate.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	const fnCurve = dOutdoor => interpolate(aPoints, dOutdoor);
+	return {
+		points: aPoints, fn: fnCurve, lo: Math.max(oConfig.axes.outdoor_min, aPoints[0].x), hi: Math.min(oConfig.axes.outdoor_max, aPoints.at(-1).x), inverse: dFlow => inversePoints(aPoints, dFlow)
+	};
+}
+
+/*
+ * chart-layout.js
+ * Pure geometry: clipping, label placement and coordinate transforms.
+ * Built into ha-heating-curve-monitor-card.js; see docs/ARCHITECTURE.md.
+ */
+
+// Find the cold-facing end of the actually visible polyline, not a projected endpoint.
+// Calculated points are ordered by increasing outdoor temperature (cold to warm).
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     curveExit
+// Date:         2026-12-22
+// Return Value: object | null
+// Comments:     Find the cold-facing visible intersection of a polyline with the plot boundary.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function curveExit(aPoints, dOutdoorMin, dOutdoorMax, dFlowMin, dFlowMax)
+{
+	//+++++++++++++++++++++++
+	// Local variables
+	//+++++++++++++++++++++++
+	const dEpsilon = 1e-8;
+	for (let iIndex = 1; iIndex < aPoints.length; iIndex++)
+	{
+		const aStart = aPoints[iIndex - 1];
+		const aEnd = aPoints[iIndex];
+		if (![...aStart, ...aEnd].every(Number.isFinite))
+		{
+			continue;
+		}
+		let dEnter = 0;
+		let dExit = 1;
+		for (const [dStart, dDirection, dMin, dMax] of [[aStart[0], aEnd[0] - aStart[0], dOutdoorMin, dOutdoorMax], [aStart[1], aEnd[1] - aStart[1], dFlowMin, dFlowMax]])
+		{
+			if (Math.abs(dDirection) < dEpsilon)
+			{
+				if (dStart < dMin - dEpsilon || dStart > dMax + dEpsilon)
+				{
+					dEnter = 1;
+					dExit = 0;
+					break;
+				}
+				continue;
+			}
+			const dFirstIntersection = (dMin - dStart) / dDirection;
+			const dSecondIntersection = (dMax - dStart) / dDirection;
+			dEnter = Math.max(dEnter, Math.min(dFirstIntersection, dSecondIntersection));
+			dExit = Math.min(dExit, Math.max(dFirstIntersection, dSecondIntersection));
+		}
+		// Ignore an isolated touch of the plot boundary.
+		if (dExit - dEnter < dEpsilon)
+		{
+			continue;
+		}
+		const dX = Math.max(dOutdoorMin, Math.min(dOutdoorMax, aStart[0] + dEnter * (aEnd[0] - aStart[0])));
+		const dY = Math.max(dFlowMin, Math.min(dFlowMax, aStart[1] + dEnter * (aEnd[1] - aStart[1])));
+		const sEdge = Math.abs(dX - dOutdoorMin) < dEpsilon ? 'cold' : Math.abs(dY - dFlowMax) < dEpsilon ? 'top' : Math.abs(dY - dFlowMin) < dEpsilon ? 'bottom' : Math.abs(dX - dOutdoorMax) < dEpsilon ? 'warm' : null;
+		if (sEdge)
+		{
+			return { x: dX, y: dY, edge: sEdge };
+		}
+	}
+	return null;
+}
+// Distribute crowded labels along an edge. Their leader lines stay attached to the exact intersections.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     spaceLabels
+// Date:         2026-12-22
+// Return Value: Array
+// Comments:     Space adjacent edge labels while keeping their leader-line positions anchored.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function spaceLabels(aLabels, dMin, dMax, dGap)
+{
+	if (!aLabels.length)
+	{
+		return [];
+	}
+	const aSortedLabels = aLabels.slice().sort((oFirstLabel, oSecondLabel) => oFirstLabel.pos - oSecondLabel.pos);
+	if (dMax < dMin)
+	{
+		dMin = dMax = (dMin + dMax) / 2;
+	}
+	const dSeparation = aSortedLabels.length > 1 ? Math.min(dGap, (dMax - dMin) / (aSortedLabels.length - 1)) : 0;
+	let dLastPosition = dMin - dSeparation;
+	for (const oLabel of aSortedLabels)
+	{
+		oLabel.labelPos = Math.max(dMin, Math.min(dMax, oLabel.pos), dLastPosition + dSeparation);
+		dLastPosition = oLabel.labelPos;
+	}
+	if (dLastPosition > dMax)
+	{
+		aSortedLabels.at(-1).labelPos = dMax;
+		for (let iIndex = aSortedLabels.length - 2; iIndex >= 0; iIndex--)
+		{
+			aSortedLabels[iIndex].labelPos = Math.min(aSortedLabels[iIndex].labelPos, aSortedLabels[iIndex + 1].labelPos - dSeparation);
+		}
+	}
+	return aSortedLabels;
+}
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     sampleCurve
+// Date:         2026-12-22
+// Return Value: Array
+// Comments:     Sample a function over the visible interval with a bounded point count.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function sampleCurve(fnCurve, dMinimum, dMaximum)
+{
+	if (dMaximum < dMinimum)
+	{
+		return [];
+	}
+	const iSampleCount = Math.max(2, Math.min(500, Math.ceil((dMaximum - dMinimum) * 4) + 1));
+	return Array.from({ length: iSampleCount }, (_unused, iIndex) =>
+	{
+		const dOutdoor = dMinimum + (dMaximum - dMinimum) * iIndex / (iSampleCount - 1);
+		return [dOutdoor, fnCurve(dOutdoor)];
+	});
+}
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     buildChartGeometry
+// Date:         2026-12-22
+// Return Value: object
+// Comments:     Calculate visible curves, axis bounds, edge labels and coordinate transforms.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function buildChartGeometry(iCardWidth, oModel, oConfig, aLimits)
+{
+	//+++++++++++++++++++++++
+	// Local variables
+	//+++++++++++++++++++++++
+	const dWidth = Math.max(260, iCardWidth);
+	const dHeight = oConfig.height;
+	const bSmall = dWidth < 365;
+	const dOutdoorMin = oConfig.axes.outdoor_min;
+	const dOutdoorMax = oConfig.axes.outdoor_max;
+	const aSlopes = oModel?.slope !== undefined && oConfig.background_curves.enabled ? familySlopes(oModel.slope, oConfig.background_curves) : [];
+	// Preserve the model's exact anchors and include the visible boundaries.
+	let aActivePoints = [];
+	if (oModel)
+	{
+		if (oModel.points)
+		{
+			const aOutdoorValues = [
+				oModel.lo,
+				...oModel.points.map(oPoint => oPoint.x)
+					.filter(dOutdoor => dOutdoor > oModel.lo && dOutdoor < oModel.hi),
+				oModel.hi
+			];
+			aActivePoints = aOutdoorValues.filter(() => oModel.lo <= oModel.hi)
+				.map(dOutdoor => [dOutdoor, oModel.fn(dOutdoor)]);
+		}
+		else
+		{
+			aActivePoints = sampleCurve(oModel.fn, oModel.lo, oModel.hi);
+		}
+	}
+	const aFamilyCurves = aSlopes.map(dSlope => ({
+		s: dSlope,
+		points: calculatedPoints(dOutdoorMin, dOutdoorMax, dSlope,
+			oModel.level, oModel.room, oConfig.curve.model).map(oPoint => [oPoint.x, oPoint.y])
+	}));
+	let dFlowMin = oConfig.axes.flow_min;
+	let dFlowMax = oConfig.axes.flow_max;
+	const aFlowValues = [...aActivePoints, ...aFamilyCurves.flatMap(oFamily => oFamily.points)].map(aPoint => aPoint[1]).filter(Number.isFinite);
+	if (oConfig.limits.enabled)
+	{
+		aFlowValues.push(...aLimits.filter(dLimit => dLimit !== null));
+	}
+	if (oConfig.axes.flow_auto && aFlowValues.length)
+	{
+		dFlowMin = Math.min(oConfig.axes.flow_min, Math.floor(Math.min(...aFlowValues) / oConfig.axes.y_step) * oConfig.axes.y_step);
+		dFlowMax = Math.max(oConfig.axes.flow_min + oConfig.axes.y_step * 2, Math.ceil((Math.max(...aFlowValues) + 2) / oConfig.axes.y_step) * oConfig.axes.y_step);
+	}
+	if (dFlowMax <= dFlowMin)
+	{
+		dFlowMax = dFlowMin + 10;
+	}
+	const bShowFamilyLabels = oConfig.background_curves.enabled && oConfig.background_curves.show_labels && oModel?.slope !== undefined;
+	const aCurveEnds = bShowFamilyLabels ? [...aFamilyCurves.map(oFamily => ({ ...oFamily, active: false })), { s: oModel.slope, points: aActivePoints, active: true }].flatMap(oCurve =>
+	{
+		const oExit = curveExit(oCurve.points, dOutdoorMin, dOutdoorMax, dFlowMin, dFlowMax);
+		if (!oExit)
+		{
+			return [];
+		}
+		const sEdge = oExit.edge === 'cold' ? (oConfig.axes.reverse ? 'right' : 'left') : oExit.edge === 'warm' ? (oConfig.axes.reverse ? 'left' : 'right') : oExit.edge;
+		return [{
+				s: oCurve.s, active: oCurve.active, ...oExit, edge: sEdge
+			}];
+	}) : [];
+	const bHasLeft = aCurveEnds.some(oCurveEnd => oCurveEnd.edge === 'left');
+	const bHasBottom = aCurveEnds.some(oCurveEnd => oCurveEnd.edge === 'bottom');
+	const dLeft = (bSmall ? 42 : 51) + (bHasLeft ? 31 : 0);
+	const dRight = dWidth - (bShowFamilyLabels ? 39 : 19);
+	const dTop = 17;
+	const dBottom = dHeight - (oConfig.axes.show_titles ? 45 : 24) - (bHasBottom ? 15 : 0);
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     fnPixelX
+	// Date:         2026-12-22
+	// Return Value: number
+	// Comments:     Convert outdoor temperature to a horizontal SVG coordinate.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	const fnPixelX = dOutdoor => dLeft + (oConfig.axes.reverse ? (dOutdoorMax - dOutdoor) : (dOutdoor - dOutdoorMin)) * (dRight - dLeft) / (dOutdoorMax - dOutdoorMin);
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     fnPixelY
+	// Date:         2026-12-22
+	// Return Value: number
+	// Comments:     Convert flow temperature to a vertical SVG coordinate.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	const fnPixelY = dFlow => dBottom - (dFlow - dFlowMin) * (dBottom - dTop) / (dFlowMax - dFlowMin);
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     fnInside
+	// Date:         2026-12-22
+	// Return Value: boolean
+	// Comments:     Check that a finite operating point is within the visible plot.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	const fnInside = (dOutdoor, dFlow) => Number.isFinite(dOutdoor) && Number.isFinite(dFlow) && dOutdoor >= dOutdoorMin - 1e-7 && dOutdoor <= dOutdoorMax + 1e-7 && dFlow >= dFlowMin - 1e-7 && dFlow <= dFlowMax + 1e-7;
+	return {
+		dWidth, dHeight, bSmall, dOutdoorMin, dOutdoorMax, aActivePoints, aFamilyCurves, dFlowMin, dFlowMax, bShowFamilyLabels, aCurveEnds, bHasLeft, bHasBottom, dLeft, dRight, dTop, dBottom, fnPixelX, fnPixelY, fnInside
+	};
+}
+
+/*
+ * node-exports.js
+ * Node test interface and browser-environment guard.
+ * Built into ha-heating-curve-monitor-card.js; see docs/ARCHITECTURE.md.
+ */
+
+if (typeof module !== 'undefined' && module.exports)
+{
+	module.exports = {
+		config, calculate, displayCurveValue, calculatedPoints, resolve, resolveParameter, normalizePoints, interpolate, inversePoints, inverseCalculated, familySlopes, curveExit, spaceLabels, buildModel, toC, fromC
+	};
+}
+if (typeof customElements === 'undefined' || typeof HTMLElement === 'undefined')
+{
+	return;
+}
+
+/*
+ * chart-format.js
+ * Formatting and SVG primitives shared by the card and editor.
+ * Built into ha-heating-curve-monitor-card.js; see docs/ARCHITECTURE.md.
+ */
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     validColor
+// Date:         2026-12-22
+// Return Value: string
+// Comments:     Accept six-digit hexadecimal colors or use the supplied fallback.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function validColor(vColor, sDefault)
+{
+	return typeof vColor === 'string' && /^#[0-9a-f]{6}$/i.test(vColor) ? vColor : sDefault;
+}
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     lineDashPattern
+// Date:         2026-12-22
+// Return Value: string
+// Comments:     Map the configured line style to an SVG dash pattern.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function lineDashPattern(sStyle)
+{
+	return sStyle === 'dashed' ? '5 4' : sStyle === 'dotted' ? '1 4' : 'none';
+}
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     getDisplayUnit
+// Date:         2026-12-22
+// Return Value: string
+// Comments:     Select Celsius or Fahrenheit according to configuration and HA units.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function getDisplayUnit(oHass, oConfig)
+{
+	return oConfig.unit === 'F' || oConfig.unit === 'C' ? oConfig.unit : /F/i.test(oHass?.config?.unit_system?.temperature || '') ? 'F' : 'C';
+}
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     axisTicks
+// Date:         2026-12-22
+// Return Value: Array
+// Comments:     Generate bounded axis ticks with a minimum spacing.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+const axisTicks = (dMin, dMax, dStep) =>
+{
+	const dSpacing = Math.max(dStep, (dMax - dMin) / 80);
+	const aTicks = [];
+	for (let iTick = Math.ceil((dMin - 1e-8) / dSpacing); iTick * dSpacing <= dMax + 1e-8 && aTicks.length < 85; iTick++)
+	{
+		aTicks.push(roundToPrecision(iTick * dSpacing));
+	}
+	return aTicks;
+};
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     formatNumber
+// Date:         2026-12-22
+// Return Value: string
+// Comments:     Format a finite localized number or an unavailable-value dash.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function formatNumber(dValue, sLanguage, iDecimals = 1)
+{
+	return dValue === null || !Number.isFinite(dValue) ? '—' : new Intl.NumberFormat(sLanguage, { maximumFractionDigits: iDecimals, minimumFractionDigits: iDecimals }).format(Math.abs(dValue) < 1e-8 ? 0 : dValue);
+}
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     formatTick
+// Date:         2026-12-22
+// Return Value: string
+// Comments:     Format localized axis and slope labels without unnecessary decimals.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function formatTick(dValue, sLanguage)
+{
+	return dValue === null || !Number.isFinite(dValue) ? '—' : new Intl.NumberFormat(sLanguage, { maximumFractionDigits: 2 }).format(Math.abs(dValue) < 1e-8 ? 0 : dValue);
+}
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     displayTemperature
+// Date:         2026-12-22
+// Return Value: string
+// Comments:     Format an absolute temperature using the selected display unit.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function displayTemperature(dTemperature, sUnit, sLanguage, iDecimals = 1)
+{
+	return dTemperature === null ? '—' : `${formatNumber(fromC(dTemperature, sUnit), sLanguage, iDecimals)} °${sUnit}`;
+}
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     displayDelta
+// Date:         2026-12-22
+// Return Value: string
+// Comments:     Format a signed temperature difference in K or degrees Fahrenheit.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function displayDelta(dDifference, sUnit, sLanguage)
+{
+	return dDifference === null ? '—' : `${dDifference > 0 ? '+' : ''}${formatNumber(fromC(dDifference, sUnit, true), sLanguage, 1)} ${sUnit === 'F' ? '°F' : 'K'}`;
+}
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     rgb
+// Date:         2026-12-22
+// Return Value: Array | null
+// Comments:     Parse CSS RGB / RGBA or hexadecimal colors into four channels.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function rgb(sColor)
+{
+	//+++++++++++++++++++++++
+	// Local variables
+	//+++++++++++++++++++++++
+	const aMatch = String(sColor || '').match(/rgba?\(\s*([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)(?:\s*[,/]\s*([\d.]+))?\s*\)/i);
+	if (aMatch)
+	{
+		return [+aMatch[1], +aMatch[2], +aMatch[3], aMatch[4] === undefined ? 1 : +aMatch[4]];
+	}
+	if (/^#[0-9a-f]{6}$/i.test(sColor))
+	{
+		return [parseInt(sColor.slice(1, 3), 16), parseInt(sColor.slice(3, 5), 16), parseInt(sColor.slice(5, 7), 16), 1];
+	}
+	return null;
+}
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     alphaColor
+// Date:         2026-12-22
+// Return Value: string
+// Comments:     Convert a hexadecimal color and opacity percentage to CSS RGBA.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function alphaColor(sHex, dPercent)
+{
+	//+++++++++++++++++++++++
+	// Local variables
+	//+++++++++++++++++++++++
+	const aChannels = rgb(sHex);
+	return `rgba(${aChannels[0]}, ${aChannels[1]}, ${aChannels[2]}, ${clampNumber(dPercent, 0, 100) / 100})`;
+}
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     luminance
+// Date:         2026-12-22
+// Return Value: number
+// Comments:     Calculate relative luminance from RGB channels.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function luminance(aChannels)
+{
+	return aChannels.slice(0, 3).map(dChannel =>
+	{
+		const dNormalized = dChannel / 255;
+		return dNormalized <= .04045 ? dNormalized / 12.92 : ((dNormalized + .055) / 1.055) ** 2.4;
+	}).reduce((dSum, dChannel, iChannel) => dSum + dChannel * [.2126, .7152, .0722][iChannel], 0);
+}
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     themeFor
+// Date:         2026-12-22
+// Return Value: string
+// Comments:     Resolve the explicit or automatic light/dark palette from HA and CSS.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function themeFor(oElement, oConfig, oHass)
+{
+	if (oConfig.theme === 'dark' || oConfig.theme === 'light')
+	{
+		return oConfig.theme;
+	}
+	const aExplicitColor = oConfig.background_color && oConfig.background_opacity >= 80 ? rgb(oConfig.background_color) : null;
+	if (aExplicitColor)
+	{
+		return luminance(aExplicitColor) < .35 ? 'dark' : 'light';
+	}
+	if (typeof oHass?.themes?.darkMode === 'boolean')
+	{
+		return oHass.themes.darkMode ? 'dark' : 'light';
+	}
+	const oCard = oElement.shadowRoot?.querySelector('ha-card');
+	const oStyle = getComputedStyle(oCard || oElement);
+	const aTextColor = rgb(oStyle.color);
+	const aBackgroundColor = rgb(oStyle.getPropertyValue('--ha-card-background').trim()) || rgb(oStyle.getPropertyValue('--card-background-color').trim());
+	if (aBackgroundColor && aBackgroundColor[3] > .8)
+	{
+		return luminance(aBackgroundColor) < .35 ? 'dark' : 'light';
+	}
+	if (aTextColor)
+	{
+		return luminance(aTextColor) > .55 ? 'dark' : 'light';
+	}
+	return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     svgLine
+// Date:         2026-12-22
+// Return Value: string
+// Comments:     Create an SVG line with configured stroke, opacity and style.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function svgLine(dX1, dY1, dX2, dY2, sColor, dWidth = 1, dOpacity = 1, sLineStyle = 'solid')
+{
+	return `<line x1="${dX1}" y1="${dY1}" x2="${dX2}" y2="${dY2}" stroke="${sColor}" stroke-width="${dWidth}" opacity="${dOpacity}" stroke-dasharray="${lineDashPattern(sLineStyle)}" stroke-linecap="round"/>`;
+}
+
+/*
+ * chart.js
+ * Static SVG chart rendering.
+ * Built into ha-heating-curve-monitor-card.js; see docs/ARCHITECTURE.md.
+ */
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     renderStaticChart
+// Date:         2026-12-22
+// Return Value: void
+// Comments:     Render static axes, curves, labels and empty operating-point groups; cache the geometry.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function renderStaticChart(oCard, oModel, oConfig, sLanguage, sUnit, oColors, aLimits)
+{
+	//+++++++++++++++++++++++
+	// Local variables
+	//+++++++++++++++++++++++
+	const oSvg = oCard.shadowRoot.querySelector('svg');
+	const { dWidth, dHeight, bSmall, dOutdoorMin, dOutdoorMax, aActivePoints, aFamilyCurves, dFlowMin, dFlowMax, bShowFamilyLabels, aCurveEnds, bHasLeft, bHasBottom, dLeft, dRight, dTop, dBottom, fnPixelX, fnPixelY, fnInside } = buildChartGeometry(oCard._iWidth, oModel, oConfig, aLimits);
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     fnLinePath
+	// Date:         2026-12-22
+	// Return Value: string
+	// Comments:     Convert finite data points to SVG path commands.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	const fnLinePath = aPoints => aPoints.filter(aPoint => Number.isFinite(aPoint[1])).map((aPoint, iIndex) => `${iIndex ? 'L' : 'M'}${roundToPrecision(fnPixelX(aPoint[0]), 3)} ${roundToPrecision(fnPixelY(aPoint[1]), 3)}`).join(' ');
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     fnLine
+	// Date:         2026-12-22
+	// Return Value: string
+	// Comments:     Render a curve path using the supplied line style.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	const fnLine = (aPoints, sColor, dWidth, sLineStyle, dOpacity = 1) => `<path d="${fnLinePath(aPoints)}" fill="none" stroke="${sColor}" stroke-width="${dWidth}" stroke-dasharray="${lineDashPattern(sLineStyle)}" stroke-linecap="round" stroke-linejoin="round" opacity="${dOpacity}"/>`;
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     fnLabel
+	// Date:         2026-12-22
+	// Return Value: string
+	// Comments:     Render an escaped SVG text label.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	const fnLabel = (dX, dY, vLabel, sColor = oColors.axis, sAnchor = 'middle', dFontSize = bSmall ? 10 : 11, dOpacity = 1, iFontWeight = 400) => `<text x="${dX}" y="${dY}" fill="${sColor}" text-anchor="${sAnchor}" font-size="${dFontSize}" opacity="${dOpacity}" font-weight="${iFontWeight}">${escapeHtml(vLabel)}</text>`;
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     fnCircle
+	// Date:         2026-12-22
+	// Return Value: string
+	// Comments:     Render a filled SVG circle at a plot coordinate.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	const fnCircle = (dX, dY, dRadius, sColor) => `<circle cx="${dX}" cy="${dY}" r="${dRadius}" fill="${sColor}"/>`;
+	let sSvg = `<title>${escapeHtml(translate(sLanguage, 'Heizkennlinie'))}</title><defs><clipPath id="plot"><rect x="${dLeft}" y="${dTop}" width="${dRight - dLeft}" height="${dBottom - dTop}"/></clipPath></defs>`;
+	// Use requested spacing whenever labels fit; otherwise skip integer multiples of the requested tick step.
+	const aOutdoorTicks = axisTicks(dOutdoorMin, dOutdoorMax, oConfig.axes.x_step * Math.max(1, Math.ceil((dOutdoorMax - dOutdoorMin) / oConfig.axes.x_step / Math.max(2, Math.floor((dRight - dLeft) / 27)))));
+	const aFlowTicks = axisTicks(dFlowMin, dFlowMax, oConfig.axes.y_step * Math.max(1, Math.ceil((dFlowMax - dFlowMin) / oConfig.axes.y_step / Math.max(2, Math.floor((dBottom - dTop) / 17)))));
+	const oGrid = oConfig.grid;
+	for (const dFlow of aFlowTicks)
+	{
+		if (oGrid.enabled && oGrid.horizontal)
+		{
+			sSvg += svgLine(dLeft, fnPixelY(dFlow), dRight, fnPixelY(dFlow), oColors.grid, oGrid.stroke_width, oGrid.opacity, oGrid.line_style);
+		}
+		sSvg += fnLabel(dLeft - 8 - (bHasLeft ? 31 : 0), fnPixelY(dFlow) + 3.5, formatTick(fromC(dFlow, sUnit), sLanguage), oColors.axis, 'end');
+	}
+	for (const dOutdoor of aOutdoorTicks)
+	{
+		if (oGrid.enabled && oGrid.vertical)
+		{
+			sSvg += svgLine(fnPixelX(dOutdoor), dTop, fnPixelX(dOutdoor), dBottom, oColors.grid, oGrid.stroke_width, oGrid.opacity * .75, oGrid.line_style);
+		}
+		sSvg += fnLabel(fnPixelX(dOutdoor), dBottom + 16 + (bHasBottom ? 15 : 0), formatTick(fromC(dOutdoor, sUnit), sLanguage));
+	}
+	sSvg += svgLine(dLeft, dBottom, dRight, dBottom, oColors.axis, 1, .28) + svgLine(dLeft, dTop, dLeft, dBottom, oColors.axis, 1, .20);
+	if (oConfig.axes.show_titles)
+	{
+		sSvg += fnLabel((dLeft + dRight) / 2, dHeight - 6, `${translate(sLanguage, 'Außentemperatur')} · °${sUnit}`, oColors.axis, 'middle', bSmall ? 10 : 12);
+		sSvg += `<text transform="translate(10 ${(dTop + dBottom) / 2}) rotate(-90)" text-anchor="middle" fill="${oColors.axis}" font-size="${bSmall ? 10 : 11}">${escapeHtml(translate(sLanguage, 'Vorlauftemperatur'))} · °${sUnit}</text>`;
+	}
+	sSvg += '<g clip-path="url(#plot)">';
+	for (const oFamily of aFamilyCurves)
+	{
+		sSvg += fnLine(oFamily.points, oColors.family, oConfig.background_curves.stroke_width, oConfig.background_curves.line_style, oConfig.background_curves.opacity);
+	}
+	if (oConfig.limits.enabled)
+	{
+		for (const dLimit of aLimits)
+		{
+			if (dLimit !== null && dLimit >= dFlowMin && dLimit <= dFlowMax)
+			{
+				sSvg += svgLine(dLeft, fnPixelY(dLimit), dRight, fnPixelY(dLimit), oColors.limit, oConfig.limits.stroke_width, .85, oConfig.limits.line_style);
+			}
+		}
+	}
+	if (aActivePoints.length)
+	{
+		sSvg += fnLine(aActivePoints, oColors.curve, oConfig.curve.stroke_width, oConfig.curve.line_style);
+	}
+	sSvg += '</g>';
+	if (oModel && aActivePoints.length)
+	{
+		const aPositions = oModel.slope !== undefined ? axisTicks(dOutdoorMin, dOutdoorMax, 10) : oModel.points.map(oPoint => oPoint.x);
+		const aPointPositions = aPositions.filter((dOutdoor, iIndex, aPositions) => iIndex === 0 || Math.abs(fnPixelX(dOutdoor) - fnPixelX(aPositions[iIndex - 1])) >= 18);
+		for (const dOutdoor of aPointPositions)
+		{
+			const dFlow = oModel.fn(dOutdoor);
+			if (!fnInside(dOutdoor, dFlow))
+			{
+				continue;
+			}
+			if (oConfig.show_curve_points)
+			{
+				sSvg += fnCircle(fnPixelX(dOutdoor), fnPixelY(dFlow), oConfig.curve.point_size, oColors.curve);
+			}
+			if (oConfig.show_curve_values)
+			{
+				const dPixelX = fnPixelX(dOutdoor);
+				const bAtLeft = dPixelX - dLeft < 10;
+				const bAtRight = dRight - dPixelX < 10;
+				sSvg += fnLabel(dPixelX + (bAtLeft ? 4 : bAtRight ? -4 : 0), fnPixelY(dFlow) + 15 > dBottom - 2 ? fnPixelY(dFlow) - 8 : fnPixelY(dFlow) + 15, `${formatTick(Math.round(fromC(dFlow, sUnit)), sLanguage)}°`, oColors.curve, bAtLeft ? 'start' : bAtRight ? 'end' : 'middle', bSmall ? 10 : 11);
+			}
+		}
+	}
+	if (bShowFamilyLabels)
+	{
+		const iFont = bSmall ? 10 : 11;
+		for (const sEdge of ['right', 'left', 'top', 'bottom'])
+		{
+			const bHorizontal = sEdge === 'top' || sEdge === 'bottom';
+			const aEdgeLabels = aCurveEnds.filter(oCurveEnd => oCurveEnd.edge === sEdge).map(oCurveEnd => ({ ...oCurveEnd, pos: bHorizontal ? fnPixelX(oCurveEnd.x) : fnPixelY(oCurveEnd.y) }));
+			if (!aEdgeLabels.length)
+			{
+				continue;
+			}
+			const dHalfWidth = Math.max(9, ...aEdgeLabels.map(oLabel => formatTick(oLabel.s, sLanguage).length * iFont * .31));
+			const aPackedLabels = spaceLabels(aEdgeLabels, bHorizontal ? dLeft + dHalfWidth : dTop, bHorizontal ? dRight - dHalfWidth : dBottom, bHorizontal ? 2 * dHalfWidth + 5 : iFont + 2);
+			for (const oLabel of aPackedLabels)
+			{
+				const sColor = oLabel.active ? oColors.curve : oColors.family;
+				const dOpacity = oLabel.active ? 1 : oConfig.background_curves.label_opacity;
+				const dPixelX = fnPixelX(oLabel.x);
+				const dPixelY = fnPixelY(oLabel.y);
+				const dLabelPosition = oLabel.labelPos;
+				const bShift = Math.abs(dLabelPosition - oLabel.pos) > 2;
+				// Top/bottom labels get their own row; side labels preserve the original look.
+				const dLabelX = bHorizontal ? dLabelPosition : sEdge === 'right' ? dRight + 7 : dLeft - 7;
+				const dLabelY = sEdge === 'top' ? dTop - 5 : sEdge === 'bottom' ? dBottom + 12 : dLabelPosition + 3.5;
+				const sAnchor = bHorizontal ? 'middle' : sEdge === 'right' ? 'start' : 'end';
+				sSvg += `<g data-curve-slope="${oLabel.s}" data-edge="${sEdge}" data-exit-x="${oLabel.x}" data-exit-y="${oLabel.y}">`;
+				if (bShift)
+				{
+					sSvg += svgLine(dPixelX, dPixelY, bHorizontal ? dLabelPosition : sEdge === 'right' ? dRight + 5 : dLeft - 5, bHorizontal ? (sEdge === 'top' ? dTop - 3 : dBottom + 3) : dLabelPosition, sColor, .7, dOpacity);
+				}
+				sSvg += fnLabel(dLabelX, dLabelY, formatTick(oLabel.s, sLanguage), sColor, sAnchor, iFont, dOpacity, oLabel.active ? 700 : 400) + '</g>';
+			}
+		}
+	}
+	// Marker group positions change without recreating the static curve or grid.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     fnMarker
+	// Date:         2026-12-22
+	// Return Value: string
+	// Comments:     Create empty marker and guide groups for later live updates.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	const fnMarker = (sId, oSettings, sColor) => `<g id="${sId}-guides" visibility="hidden"><line data-h stroke="${sColor}" stroke-width="${oSettings.stroke_width}" stroke-dasharray="${lineDashPattern(oSettings.line_style)}" stroke-linecap="round"/><line data-v stroke="${sColor}" stroke-width="${oSettings.stroke_width}" stroke-dasharray="${lineDashPattern(oSettings.line_style)}" stroke-linecap="round"/></g><g class="marker" id="${sId}-marker" visibility="hidden"><title></title><circle r="${oSettings.point_size}" fill="${sColor}"/></g>`;
+	sSvg += fnMarker('target', oConfig.target, oColors.target) + fnMarker('actual', oConfig.actual, oColors.actual);
+	oSvg.setAttribute('viewBox', `0 0 ${dWidth} ${dHeight}`);
+	oSvg.setAttribute('height', String(dHeight));
+	oSvg.setAttribute('aria-label', translate(sLanguage, 'Heizkennlinie'));
+	for (const oMarker of oSvg.querySelectorAll('.marker'))
+	{
+		cancelAnimationFrame(oMarker._iFrame || 0);
+	}
+	oSvg.innerHTML = sSvg;
+	oCard._oLayout = {
+		px: fnPixelX, py: fnPixelY, inside: fnInside, left: dLeft, right: dRight, bottom: dBottom, xmin: dOutdoorMin, xmax: dOutdoorMax
+	};
+}
+
+/*
+ * live-markers.js
+ * Live marker projection, animation, and numerical readouts.
+ * Built into ha-heating-curve-monitor-card.js; see docs/ARCHITECTURE.md.
+ */
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     updateMarker
+// Date:         2026-12-22
+// Return Value: void
+// Comments:     Update a single marker and its guides; animate only along the active curve.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function updateMarker(oSvg, oLayout, oConfig, oModel, sId, oSettings, dX, dY, sNote)
+{
+	//+++++++++++++++++++++++
+	// Local variables
+	//+++++++++++++++++++++++
+	const oMarker = oSvg.querySelector(`#${sId}-marker`);
+	const oGuides = oSvg.querySelector(`#${sId}-guides`);
+	if (!oMarker || !oGuides)
+	{
+		return;
+	}
+	const bShow = oSettings.enabled && oLayout.inside(dX, dY);
+	const bWasVisible = oMarker.getAttribute('visibility') === 'visible';
+	oMarker.setAttribute('visibility', bShow ? 'visible' : 'hidden');
+	oGuides.setAttribute('visibility', bShow ? 'visible' : 'hidden');
+	oGuides.style.display = bShow ? '' : 'none';
+	if (!bShow)
+	{
+		cancelAnimationFrame(oMarker._iFrame || 0);
+		oMarker._iFrame = 0;
+		oMarker._dGoalOutdoor = null;
+		oMarker._dOutdoor = null;
+		return;
+	}
+	oMarker.querySelector('title').textContent = sNote;
+	const oHorizontalGuide = oGuides.querySelector('[data-h]');
+	const oVerticalGuide = oGuides.querySelector('[data-v]');
+	oHorizontalGuide.setAttribute('visibility', oSettings.horizontal ? 'visible' : 'hidden');
+	oVerticalGuide.setAttribute('visibility', oSettings.vertical ? 'visible' : 'hidden');
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     fnPaint
+	// Date:         2026-12-22
+	// Return Value: void
+	// Comments:     Apply one animation position to the marker and both guides.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	const fnPaint = (dOutdoor, dFlow) =>
+	{
+		const dPixelX = oLayout.px(dOutdoor);
+		const dPixelY = oLayout.py(dFlow);
+		oMarker._dOutdoor = dOutdoor;
+		oMarker.style.transform = `translate(${dPixelX}px, ${dPixelY}px)`;
+		for (const [sAttribute, dCoordinate] of Object.entries({
+			x1: oLayout.left, y1: dPixelY, x2: dPixelX, y2: dPixelY
+		}))
+		{
+			oHorizontalGuide.setAttribute(sAttribute, String(dCoordinate));
+		}
+		for (const [sAttribute, dCoordinate] of Object.entries({
+			x1: dPixelX, y1: dPixelY, x2: dPixelX, y2: oLayout.bottom
+		}))
+		{
+			oVerticalGuide.setAttribute(sAttribute, String(dCoordinate));
+		}
+	};
+	if (oMarker._dGoalOutdoor === dX && bWasVisible)
+	{
+		return;
+	}
+	cancelAnimationFrame(oMarker._iFrame || 0);
+	oMarker._iFrame = 0;
+	oMarker._dGoalOutdoor = dX;
+	const dStartX = oMarker._dOutdoor;
+	if (oConfig.animation && oConfig.animation_ms > 0 && bWasVisible && Number.isFinite(dStartX) && Math.abs(dStartX - dX) > 1e-8 && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+	{
+		const dStartTime = performance.now();
+		//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+		// Function:     fnTick
+		// Date:         2026-12-22
+		// Return Value: void
+		// Comments:     Advance the marker animation and stop at its destination.
+		//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+		const fnTick = dNow =>
+		{
+			if (!oMarker.isConnected || oMarker._dGoalOutdoor !== dX)
+			{
+				return;
+			}
+			const dProgress = Math.min(1, (dNow - dStartTime) / oConfig.animation_ms);
+			const dOutdoor = dStartX + (dX - dStartX) * (1 - (1 - dProgress) ** 3);
+			if (dProgress >= 1)
+			{
+				fnPaint(dX, dY);
+				oMarker._iFrame = 0;
+			}
+			else
+			{
+				const dFlow = oModel.fn(dOutdoor);
+				if (!oLayout.inside(dOutdoor, dFlow))
+				{
+					fnPaint(dX, dY);
+					oMarker._iFrame = 0;
+					return;
+				}
+				fnPaint(dOutdoor, dFlow);
+				oMarker._iFrame = requestAnimationFrame(fnTick);
+			}
+		};
+		oMarker._iFrame = requestAnimationFrame(fnTick);
+	}
+	else
+	{
+		fnPaint(dX, dY);
+	}
+}
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     updateReadouts
+// Date:         2026-12-22
+// Return Value: void
+// Comments:     Refresh displayed temperatures, parameters and warnings without unnecessary DOM replacement.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function updateReadouts(oCard, oModel, oConfig, sLanguage, sUnit, oColors, dOutdoor, dActualFlow, dTargetFlow, aNotes)
+{
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     fnValueBlock
+	// Date:         2026-12-22
+	// Return Value: string
+	// Comments:     Create a localized readout tile with optional color and tooltip.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	//+++++++++++++++++++++++
+	// Local variables
+	//+++++++++++++++++++++++
+	const fnValueBlock = (sMessage, sDisplayValue, sColor = '', bLive = false, sTooltip = '') => `<div class="value${bLive ? ' live' : ''}" ${sTooltip ? `title="${escapeHtml(sTooltip)}"` : ''}><small ${bLive && sColor ? `style="color:${sColor}"` : ''}>${escapeHtml(translate(sLanguage, sMessage))}</small><strong ${sColor ? `style="color:${sColor}"` : ''}>${escapeHtml(sDisplayValue)}</strong></div>`;
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     fnSetBlock
+	// Date:         2026-12-22
+	// Return Value: void
+	// Comments:     Toggle a readout block and replace its HTML only if changed.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	const fnSetBlock = (sSelector, bShow, sHtml) =>
+	{
+		const oElement = oCard.shadowRoot.querySelector(sSelector);
+		oElement.hidden = !bShow;
+		if (oElement.innerHTML !== sHtml)
+		{
+			oElement.innerHTML = sHtml;
+		}
+	};
+	const oSummary = oCard.shadowRoot.querySelector('.summary');
+	oSummary.classList.toggle('expanded', oConfig.show_summary && oConfig.show_flow_values);
+	// Build each readout independently; their order matches the original card.
+	const aSummary = [];
+	if (oConfig.show_summary)
+	{
+		aSummary.push(fnValueBlock('Außentemperatur', displayTemperature(dOutdoor, sUnit, sLanguage)));
+	}
+	if (oConfig.show_flow_values)
+	{
+		aSummary.push(fnValueBlock('Vorlauf Soll', displayTemperature(dTargetFlow, sUnit, sLanguage),
+			oColors.target, true, translate(sLanguage, 'Vorlauf Soll (Kennlinie)')));
+		aSummary.push(fnValueBlock('Vorlauf Ist', displayTemperature(dActualFlow, sUnit, sLanguage),
+			oColors.actual, true));
+	}
+	if (oConfig.show_summary)
+	{
+		const dDeviation = dActualFlow === null || dTargetFlow === null ? null : dActualFlow - dTargetFlow;
+		aSummary.push(fnValueBlock('Abweichung', displayDelta(dDeviation, sUnit, sLanguage)));
+	}
+	fnSetBlock('.summary', oConfig.show_summary || oConfig.show_flow_values, aSummary.join(''));
+	const bHasParameters = oModel?.slope !== undefined;
+	const sParameters = bHasParameters ? [
+		fnValueBlock('Neigung', formatTick(oModel.slope, sLanguage), oColors.curve),
+		fnValueBlock('Niveau', displayDelta(oModel.level, sUnit, sLanguage)),
+		fnValueBlock('Raum-Soll', displayTemperature(oModel.room, sUnit, sLanguage))
+	].join('') : '';
+	fnSetBlock('.parameters', oConfig.show_parameters && bHasParameters, sParameters);
+	const oNote = oCard.shadowRoot.querySelector('.note');
+	oNote.hidden = !aNotes.length;
+	const sNote = aNotes.join(' · ');
+	if (oNote.textContent !== sNote)
+	{
+		oNote.textContent = sNote;
+	}
+}
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     updateLiveChart
+// Date:         2026-12-22
+// Return Value: void
+// Comments:     Project actual and target operating points independently and update the live readouts.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function updateLiveChart(oCard, oModel, oConfig, sLanguage, sUnit, oColors, dOutdoor, dActualFlow, dTargetFlow)
+{
+	//+++++++++++++++++++++++
+	// Local variables
+	//+++++++++++++++++++++++
+	const oSvg = oCard.shadowRoot.querySelector('svg');
+	const oLayout = oCard._oLayout;
+	if (!oLayout)
+	{
+		return;
+	}
+	const aNotes = [];
+	const dActualOutdoor = oModel && dActualFlow !== null ? oModel.inverse(dActualFlow) : null;
+	updateMarker(oSvg, oLayout, oConfig, oModel, 'target', oConfig.target, dOutdoor, dTargetFlow, `${translate(sLanguage, 'Sollpunkt')}: ${displayTemperature(dTargetFlow, sUnit, sLanguage)} / ${displayTemperature(dOutdoor, sUnit, sLanguage)}`);
+	updateMarker(oSvg, oLayout, oConfig, oModel, 'actual', oConfig.actual, dActualOutdoor, dActualFlow, `${translate(sLanguage, 'Istpunkt')}: ${displayTemperature(dActualFlow, sUnit, sLanguage)}`);
+	if (!oModel)
+	{
+		aNotes.push(translate(sLanguage, 'Keine gültige Heizkennlinie. Bitte Konfiguration und Entitäten prüfen.'));
+	}
+	else
+	{
+		if (oConfig.target.enabled)
+		{
+			if (dOutdoor === null && oConfig.outdoor_temperature)
+			{
+				aNotes.push(translate(sLanguage, 'Außentemperatur nicht verfügbar.'));
+			}
+			else if (dOutdoor !== null && !oLayout.inside(dOutdoor, dTargetFlow))
+			{
+				aNotes.push(translate(sLanguage, 'Sollpunkt außerhalb des Diagramms.'));
+			}
+		}
+		if (oConfig.actual.enabled)
+		{
+			if (dActualFlow === null && oConfig.flow_temperature)
+			{
+				aNotes.push(translate(sLanguage, 'Vorlauf Ist nicht verfügbar.'));
+			}
+			else if (dActualFlow !== null && dActualOutdoor === null)
+			{
+				aNotes.push(translate(sLanguage, 'Istpunkt außerhalb der Kennlinie oder nicht eindeutig.'));
+			}
+			else if (dActualOutdoor !== null && !oLayout.inside(dActualOutdoor, dActualFlow))
+			{
+				aNotes.push(translate(sLanguage, 'Istpunkt außerhalb des Diagramms.'));
+			}
+		}
+	}
+	if (oModel?.fallbacks?.length)
+	{
+		const oParameterNames = { slope: 'Neigung', level: 'Niveau', room_target: 'Raum-Soll' };
+		aNotes.push(`${translate(sLanguage, 'Ersatzwert aktiv')} (${translate(sLanguage, 'Entität fehlt oder ist ungültig')}): ${oModel.fallbacks.map(sKey => translate(sLanguage, oParameterNames[sKey])).join(', ')}`);
+	}
+	const oTargetCircle = oSvg.querySelector('#target-marker circle');
+	const oActualCircle = oSvg.querySelector('#actual-marker circle');
+	if (oTargetCircle && oActualCircle)
+	{
+		// Preserve both colors when target and actual markers overlap.
+		const bCoincident = oConfig.target.enabled && oConfig.actual.enabled
+			&& oLayout.inside(dOutdoor, dTargetFlow) && oLayout.inside(dActualOutdoor, dActualFlow)
+			&& Math.hypot(oLayout.px(dOutdoor) - oLayout.px(dActualOutdoor),
+				oLayout.py(dTargetFlow) - oLayout.py(dActualFlow))
+				< Math.min(oConfig.target.point_size, oConfig.actual.point_size) * .8;
+		oTargetCircle.setAttribute('r', String(bCoincident ? Math.max(oConfig.target.point_size, oConfig.actual.point_size) + 2 : oConfig.target.point_size));
+		oTargetCircle.setAttribute('fill', bCoincident ? 'none' : oColors.target);
+		oTargetCircle.setAttribute('stroke', bCoincident ? oColors.target : 'none');
+		oTargetCircle.setAttribute('stroke-width', bCoincident ? '1.8' : '0');
+	}
+	updateReadouts(oCard, oModel, oConfig, sLanguage, sUnit, oColors, dOutdoor, dActualFlow, dTargetFlow, aNotes);
+}
+
+/*
+ * card.js
+ * Home Assistant custom card lifecycle and state coordination.
+ * Built into ha-heating-curve-monitor-card.js; see docs/ARCHITECTURE.md.
+ */
+
+class HeatingCurveMonitorCard extends HTMLElement
+{
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     HeatingCurveMonitorCard.constructor
+	// Date:         2026-12-22
+	// Return Value: void
+	// Comments:     Initialize the shadow DOM, cached chart state, and lifecycle handles.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	constructor()
+	{
+		super();
+		this.attachShadow({ mode: 'open' });
+		this._oConfig = config();
+		this._iWidth = 420;
+		this._sChartSignature = '';
+		this._iRefreshTimer = null;
+		this._oHass = null;
+		this._oLayout = null;
+		this._iRenderFrame = 0;
+		this.shadowRoot.innerHTML = '<style>' + CARD_CSS + '</style>' + CARD_HTML;
+	}
+
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     HeatingCurveMonitorCard.getConfigElement
+	// Date:         2026-12-22
+	// Return Value: HTMLElement
+	// Comments:     Provide the visual editor to Home Assistant.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	static getConfigElement()
+	{
+		return document.createElement(EDITOR);
+	}
+
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     HeatingCurveMonitorCard.getStubConfig
+	// Date:         2026-12-22
+	// Return Value: object
+	// Comments:     Provide a valid initial configuration for the card picker.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	static getStubConfig()
+	{
+		return { type: `custom:${TYPE}`, curve: {
+				mode: 'calculated', model: 'viessmann', slope: .7, level: 4, room_target: 20
+			} };
+	}
+
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     HeatingCurveMonitorCard.getCardSize
+	// Date:         2026-12-22
+	// Return Value: number
+	// Comments:     Estimate the Lovelace card height from the configured content.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	getCardSize()
+	{
+		return Math.ceil((this._oConfig.height + 55 + ((this._oConfig.show_flow_values || this._oConfig.show_summary) ? 46 : 0) + (this._oConfig.show_parameters ? 46 : 0)) / 50);
+	}
+
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     HeatingCurveMonitorCard.getGridOptions
+	// Date:         2026-12-22
+	// Return Value: object
+	// Comments:     Expose supported Home Assistant Sections grid dimensions.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	getGridOptions()
+	{
+		return { columns: 12, min_columns: 6, min_rows: 3 };
+	}
+
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     HeatingCurveMonitorCard.setConfig
+	// Date:         2026-12-22
+	// Return Value: void
+	// Comments:     Validate and apply a configuration, invalidate geometry, and schedule rendering.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	setConfig(oInput)
+	{
+		if (!isObject(oInput))
+		{
+			throw new Error('Invalid card configuration');
+		}
+		this._oConfig = config(oInput);
+		this._sChartSignature = '';
+		this._setupTimer();
+		this._schedule();
+	}
+
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     HeatingCurveMonitorCard.hass
+	// Date:         2026-12-22
+	// Return Value: void
+	// Comments:     Receive current Home Assistant state without writing to entities.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	set hass(oHass)
+	{
+		this._oHass = oHass;
+		this._schedule();
+	}
+
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     HeatingCurveMonitorCard.connectedCallback
+	// Date:         2026-12-22
+	// Return Value: void
+	// Comments:     Observe card width, start local refresh, and schedule an initial render.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	connectedCallback()
+	{
+		this._oResizeObserver = new ResizeObserver(aEntries =>
+		{
+			const iWidth = Math.round(aEntries[0].contentRect.width);
+			if (iWidth > 0 && iWidth !== this._iWidth)
+			{
+				this._iWidth = iWidth;
+				this._sChartSignature = '';
+				this._schedule();
+			}
+		});
+		this._oResizeObserver.observe(this.shadowRoot.querySelector('.chart'));
+		this._setupTimer();
+		this._schedule();
+	}
+
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     HeatingCurveMonitorCard.disconnectedCallback
+	// Date:         2026-12-22
+	// Return Value: void
+	// Comments:     Dispose of observers, animation frames and refresh timers.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	disconnectedCallback()
+	{
+		this._oResizeObserver?.disconnect();
+		for (const oMarker of this.shadowRoot.querySelectorAll('.marker'))
+		{
+			cancelAnimationFrame(oMarker._iFrame || 0);
+		}
+		this._sChartSignature = '';
+		clearInterval(this._iRefreshTimer);
+		this._iRefreshTimer = null;
+		cancelAnimationFrame(this._iRenderFrame);
+		this._iRenderFrame = 0;
+	}
+
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     HeatingCurveMonitorCard._setupTimer
+	// Date:         2026-12-22
+	// Return Value: void
+	// Comments:     Restart the optional local refresh timer when connected.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	_setupTimer()
+	{
+		clearInterval(this._iRefreshTimer);
+		this._iRefreshTimer = null;
+		if (this.isConnected && this._oConfig.refresh_interval > 0)
+		{
+			this._iRefreshTimer = setInterval(() => this._schedule(), Math.max(1, this._oConfig.refresh_interval) * 1000);
+		}
+	}
+
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     HeatingCurveMonitorCard._schedule
+	// Date:         2026-12-22
+	// Return Value: void
+	// Comments:     Coalesce state updates into one animation-frame render.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	_schedule()
+	{
+		if (!this.isConnected || this._iRenderFrame)
+		{
+			return;
+		}
+		this._iRenderFrame = requestAnimationFrame(() =>
+		{
+			this._iRenderFrame = 0;
+			this._render();
+		});
+	}
+
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     HeatingCurveMonitorCard._render
+	// Date:         2026-12-22
+	// Return Value: void
+	// Comments:     Resolve inputs and styles, rebuild geometry only when needed, then update live points.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	_render()
+	{
+		//+++++++++++++++++++++++
+		// Local variables
+		//+++++++++++++++++++++++
+		const oConfig = this._oConfig;
+		const oHass = this._oHass;
+		const sLanguage = getLanguage(oHass, oConfig);
+		const sUnit = getDisplayUnit(oHass, oConfig);
+		const sTheme = themeFor(this, oConfig, oHass);
+		const oPalette = THEME_PALETTES[sTheme];
+		const oColors = {
+			curve: validColor(oConfig.curve.color, oPalette.curve),
+			target: validColor(oConfig.target.color, oPalette.target),
+			actual: validColor(oConfig.actual.color, oPalette.actual),
+			family: validColor(oConfig.background_curves.color, oPalette.family),
+			grid: validColor(oConfig.grid.color, oPalette.grid),
+			axis: validColor(oConfig.axes.text_color, oPalette.axis),
+			limit: validColor(oConfig.limits.color, oPalette.limit)
+		};
+		const oCard = this.shadowRoot.querySelector('ha-card');
+		const sBackgroundColor = validColor(oConfig.background_color, '');
+		const sBorderColor = validColor(oConfig.border_color, oPalette.border);
+		const sThemeBackground = 'var(--ha-card-background,var(--card-background-color,' + oPalette.background + '))';
+		const sResolvedBackground = sBackgroundColor || sThemeBackground;
+		const sBackground = oConfig.background_opacity === 0
+			? 'transparent'
+			: oConfig.background_opacity === 100
+				? sResolvedBackground
+				: `color-mix(in srgb, ${sResolvedBackground} ${oConfig.background_opacity}%, transparent)`;
+		oCard.style.setProperty('background', sBackground, 'important');
+		const sShadowColor = validColor(oConfig.shadow_color, oPalette.shadow);
+		const dShadowOpacity = oConfig.shadow_opacity === '' ? oPalette.shadowOpacity : oConfig.shadow_opacity;
+		const sFrameColor = alphaColor(sBorderColor, oConfig.border_opacity);
+		const sFrame = oConfig.border_width ? `${oConfig.border_width}px solid ${sFrameColor}` : 'none';
+		const sShadowStyle = oConfig.show_shadow ? `${oConfig.shadow_x}px ${oConfig.shadow_y}px ${oConfig.shadow_blur}px ${oConfig.shadow_spread}px ${alphaColor(sShadowColor, dShadowOpacity)}` : 'none';
+		oCard.style.setProperty('--ha-card-border-color', sFrameColor);
+		oCard.style.setProperty('--ha-card-border-width', `${oConfig.border_width}px`);
+		oCard.style.setProperty('--ha-card-border-radius', `${oConfig.border_radius}px`);
+		oCard.style.setProperty('--ha-card-box-shadow', sShadowStyle);
+		oCard.style.setProperty('border', sFrame, 'important');
+		oCard.style.setProperty('border-radius', `${oConfig.border_radius}px`, 'important');
+		oCard.style.setProperty('box-shadow', sShadowStyle, 'important');
+		oCard.style.setProperty('--hc-title-size', `${oConfig.title_font_size}px`);
+		oCard.style.setProperty('--hc-title-weight', String(oConfig.title_font_weight));
+		const oTitle = this.shadowRoot.querySelector('.title');
+		oTitle.hidden = !oConfig.show_title;
+		const sTitle = oConfig.title || translate(sLanguage, 'Heizkennlinie');
+		if (oTitle.textContent !== sTitle)
+		{
+			oTitle.textContent = sTitle;
+		}
+		const oModel = buildModel(oConfig, oHass);
+		const dOutdoor = resolve(oHass, oConfig.outdoor_temperature);
+		const dActualFlow = resolve(oHass, oConfig.flow_temperature);
+		const dTargetFlow = oModel && dOutdoor !== null ? oModel.fn(dOutdoor) : null;
+		const aLimits = [resolve(oHass, oConfig.limits.min), resolve(oHass, oConfig.limits.max)];
+		const sStaticSignature = JSON.stringify([
+			this._iWidth, oConfig, sLanguage, sUnit, sTheme, oColors, oModel?.slope, oModel?.level, oModel?.room, oModel?.points, aLimits
+		]);
+		if (sStaticSignature !== this._sChartSignature)
+		{
+			this._sChartSignature = sStaticSignature;
+			this._static(oModel, oConfig, sLanguage, sUnit, oColors, aLimits);
+		}
+		this._live(oModel, oConfig, sLanguage, sUnit, oColors, dOutdoor, dActualFlow, dTargetFlow);
+	}
+
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     HeatingCurveMonitorCard._static
+	// Date:         2026-12-22
+	// Return Value: void
+	// Comments:     Delegate static SVG rendering to the chart module.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	_static(oModel, oConfig, sLanguage, sUnit, oColors, aLimits)
+	{
+		renderStaticChart(this, oModel, oConfig, sLanguage, sUnit, oColors, aLimits);
+	}
+
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     HeatingCurveMonitorCard._live
+	// Date:         2026-12-22
+	// Return Value: void
+	// Comments:     Delegate live projection and readouts to the marker module.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	_live(oModel, oConfig, sLanguage, sUnit, oColors, dOutdoor, dActualFlow, dTargetFlow)
+	{
+		updateLiveChart(this, oModel, oConfig, sLanguage, sUnit, oColors, dOutdoor, dActualFlow, dTargetFlow);
+	}
+}
+
+/*
+ * editor-fields.js
+ * Reusable localized editor field renderers.
+ * Built into ha-heating-curve-monitor-card.js; see docs/ARCHITECTURE.md.
+ */
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     createEditorFields
+// Date:         2026-12-22
+// Return Value: object
+// Comments:     Create localized field renderers bound to the normalized card configuration.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function createEditorFields(oEditor, oConfig, fnTranslate)
+{
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     fnReadPath
+	// Date:         2026-12-22
+	// Return Value: value
+	// Comments:     Read a nested configuration property without altering it.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	//+++++++++++++++++++++++
+	// Local variables
+	//+++++++++++++++++++++++
+	const fnReadPath = sPath => sPath.split('.').reduce((oObject, sKey) => oObject?.[sKey], oConfig);
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     fnAttribute
+	// Date:         2026-12-22
+	// Return Value: string
+	// Comments:     Escape a value before inserting it into a markup attribute.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	const fnAttribute = (vValue) => escapeHtml(vValue);
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     fnField
+	// Date:         2026-12-22
+	// Return Value: string
+	// Comments:     Wrap a form field with its localized label.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	const fnField = (sLabel, sContent) => `<label class="field"><span>${escapeHtml(fnTranslate(sLabel))}</span>${sContent}</label>`;
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     fnText
+	// Date:         2026-12-22
+	// Return Value: string
+	// Comments:     Create a text field with optional entity suggestions.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	const fnText = (sPath, sLabel, oOptions = {}) => fnField(sLabel, `<input data-path="${sPath}" ${oOptions.ref ? 'data-ref="true" list="entity-list"' : ''} type="text" autocomplete="off" value="${fnAttribute(fnReadPath(sPath))}" placeholder="${fnAttribute(oOptions.ref ? fnTranslate('Entität oder Festwert') : '')}"/>`);
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     fnNumber
+	// Date:         2026-12-22
+	// Return Value: string
+	// Comments:     Create a bounded numeric control, with optional display multiplier.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	const fnNumber = (sPath, sLabel, dMin, dMax, dStep = 1, dMultiplier = 1) => fnField(sLabel, `<input data-path="${sPath}" data-mult="${dMultiplier}" type="number" min="${dMin}" max="${dMax}" step="${dStep}" value="${fnAttribute(roundToPrecision(Number(fnReadPath(sPath)) * dMultiplier, 4))}"/>`);
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     fnOptionalNumber
+	// Date:         2026-12-22
+	// Return Value: string
+	// Comments:     Create a numeric field whose empty state remains an explicit missing fallback.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	const fnOptionalNumber = (sPath, sLabel, dMin, dMax, dStep = 1, sPlaceholder = 'Leer = kein Ersatzwert') => fnField(sLabel, `<input data-path="${sPath}" data-optional="true" type="number" min="${dMin}" max="${dMax}" step="${dStep}" value="${fnAttribute(parseFiniteNumber(fnReadPath(sPath)) ?? '')}" placeholder="${fnAttribute(fnTranslate(sPlaceholder))}"/>`);
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     fnCheckbox
+	// Date:         2026-12-22
+	// Return Value: string
+	// Comments:     Create a checkbox bound to a configuration property.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	const fnCheckbox = (sPath, sLabel) => `<label class="check"><input type="checkbox" data-path="${sPath}" ${fnReadPath(sPath) ? 'checked' : ''}/><span>${escapeHtml(fnTranslate(sLabel))}</span></label>`;
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     fnSelect
+	// Date:         2026-12-22
+	// Return Value: string
+	// Comments:     Create a localized select control with the current option selected.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	const fnSelect = (sPath, sLabel, aOptions) => fnField(sLabel, `<select data-path="${sPath}">${aOptions.map(([sOptionValue, sOptionLabel]) => `<option value="${fnAttribute(sOptionValue)}" ${String(fnReadPath(sPath)) === sOptionValue ? 'selected' : ''}>${escapeHtml(fnTranslate(sOptionLabel))}</option>`).join('')}</select>`);
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     fnColor
+	// Date:         2026-12-22
+	// Return Value: string
+	// Comments:     Create a color picker with a theme-color reset control.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	const fnColor = (sPath, sLabel, sFallback) =>
+	{
+		const vColor = fnReadPath(sPath);
+		const sTheme = oConfig.theme === 'dark' || oConfig.theme === 'light' ? oConfig.theme : oEditor._oHass?.themes?.darkMode ? 'dark' : 'light';
+		const oPalette = THEME_PALETTES[sTheme];
+		return `<div class="color"><span>${escapeHtml(fnTranslate(sLabel))}</span><div><input aria-label="${fnAttribute(fnTranslate(sLabel))}" type="color" data-path="${sPath}" value="${validColor(vColor, oPalette[sFallback])}"/><button type="button" class="small" data-reset="${sPath}">${escapeHtml(fnTranslate('Theme-Farbe'))}${vColor ? '' : ' ✓'}</button></div></div>`;
+	};
+
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     fnLineStyle
+	// Date:         2026-12-22
+	// Return Value: string
+	// Comments:     Create the configured solid, dashed or dotted style selector.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	const fnLineStyle = sPath => fnSelect(sPath, 'Linienart', [['solid', 'Durchgezogen'], ['dashed', 'Gestrichelt'], ['dotted', 'Gepunktet']]);
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     fnLineFields
+	// Date:         2026-12-22
+	// Return Value: string
+	// Comments:     Render the shared controls for line color, width and style.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	const fnLineFields = (sPath, sKey) => fnColor(`${sPath}.color`, 'Farbe', sKey) + fnNumber(`${sPath}.stroke_width`, 'Linienstärke', .2, 8, .1) + fnLineStyle(`${sPath}.line_style`);
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     fnSection
+	// Date:         2026-12-22
+	// Return Value: string
+	// Comments:     Create a collapsible configuration section and preserve its open state.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	const fnSection = (sId, sTitle, sBody) => `<details data-section="${sId}" ${oEditor._oOpenSections.has(sId) ? 'open' : ''}><summary>${escapeHtml(fnTranslate(sTitle))}</summary><div class="fields">${sBody}</div></details>`;
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     fnEntity
+	// Date:         2026-12-22
+	// Return Value: string
+	// Comments:     Use the native HA entity picker when available, otherwise a text input.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	const fnEntity = (sPath, sLabel) =>
+	{
+		if (customElements.get('ha-entity-picker') && oEditor._oHass)
+		{
+			return `<div class="field"><span>${escapeHtml(fnTranslate(sLabel))}</span><ha-entity-picker data-entity="${sPath}"></ha-entity-picker></div>`;
+		}
+		return fnText(sPath, sLabel, { ref: true });
+	};
+
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     fnParameter
+	// Date:         2026-12-22
+	// Return Value: string
+	// Comments:     Create entity and optional fixed fallback controls for a heating parameter.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	const fnParameter = (sKey, sLabel, dMin, dMax, dStep) => `<div class="param-editor"><strong>${escapeHtml(fnTranslate(sLabel))}</strong>${fnEntity(`curve.${sKey}_entity`, 'Entität (optional)')}${fnOptionalNumber(`curve.${sKey}`, 'Festwert / Ersatzwert', dMin, dMax, dStep)}</div>`;
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     fnPointSection
+	// Date:         2026-12-22
+	// Return Value: string
+	// Comments:     Render controls for a target or actual operating point and its guides.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	const fnPointSection = (sId, sLabel) => fnSection(sId, sLabel, fnCheckbox(`${sId}.enabled`, 'Anzeigen') + fnColor(`${sId}.color`, 'Farbe', sId) + fnNumber(`${sId}.point_size`, 'Punktgröße', 1, 16, .5) + fnCheckbox(`${sId}.horizontal`, 'Horizontale Hilfslinie') + fnCheckbox(`${sId}.vertical`, 'Vertikale Hilfslinie') + fnNumber(`${sId}.stroke_width`, 'Linienstärke', .2, 8, .1) + fnLineStyle(`${sId}.line_style`));
+	return {
+		fnReadPath, fnAttribute, fnField, fnText, fnNumber, fnOptionalNumber, fnCheckbox, fnSelect, fnColor, fnLineFields, fnSection, fnEntity, fnParameter, fnPointSection
+	};
+}
+
+/*
+ * editor-events.js
+ * Editor event bindings and configuration-only changes.
+ * Built into ha-heating-curve-monitor-card.js; see docs/ARCHITECTURE.md.
+ */
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     bindEditorEvents
+// Date:         2026-12-22
+// Return Value: void
+// Comments:     Bind controls to config-changed events; never issue heating-system commands.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function bindEditorEvents(oEditor, oRoot, oConfig, fnReadPath, aPoints)
+{
+	for (const oDetails of oRoot.querySelectorAll('details'))
+	{
+		oDetails.addEventListener('toggle', () =>
+		{
+			if (oDetails.open)
+			{
+				oEditor._oOpenSections.add(oDetails.dataset.section);
+			}
+			else
+			{
+				oEditor._oOpenSections.delete(oDetails.dataset.section);
+			}
+		});
+	}
+	for (const oElement of oRoot.querySelectorAll('[data-path]'))
+	{
+		oElement.addEventListener('change', () =>
+		{
+			let vValue = oElement.type === 'checkbox' ? oElement.checked : oElement.value;
+			if (oElement.type === 'number')
+			{
+				const dNumber = parseFiniteNumber(vValue);
+				if (dNumber === null)
+				{
+					if (oElement.dataset.optional)
+					{
+						oEditor._change(oElement.dataset.path, '');
+						return;
+					}
+					oEditor._render();
+					return;
+				}
+				vValue = clampNumber(dNumber, +oElement.min, +oElement.max) / +(oElement.dataset.mult || 1);
+			}
+			else if (oElement.dataset.ref)
+			{
+				vValue = oElement.dataset.path.endsWith('_entity') ? vValue.trim() : parseFiniteNumber(vValue) ?? vValue.trim();
+			}
+			oEditor._change(oElement.dataset.path, vValue);
+		});
+	}
+	for (const oElement of oRoot.querySelectorAll('[data-reset]'))
+	{
+		oElement.addEventListener('click', () => oEditor._change(oElement.dataset.reset, '', true));
+	}
+	oRoot.querySelector('[data-all-colors]').addEventListener('click', () =>
+	{
+		const oNextConfig = cloneValue(oEditor._oRawConfig);
+		for (const sKey of ['background_color', 'border_color', 'shadow_color'])
+		{
+			delete oNextConfig[sKey];
+		}
+		for (const sKey of [
+			'curve', 'target', 'actual', 'grid', 'limits', 'background_curves'
+		])
+		{
+			if (isObject(oNextConfig[sKey]))
+			{
+				delete oNextConfig[sKey].color;
+			}
+		}
+		if (isObject(oNextConfig.axes))
+		{
+			delete oNextConfig.axes.text_color;
+		}
+		oEditor._emit(oNextConfig);
+	});
+	oRoot.querySelector('[data-reset-style]').addEventListener('click', () =>
+	{
+		const oNextConfig = cloneValue(oEditor._oRawConfig);
+		for (const sKey of [
+			'background_color', 'background_opacity', 'border_color', 'border_opacity', 'border_width', 'border_radius', 'show_shadow', 'shadow_color', 'shadow_opacity', 'shadow_blur', 'shadow_spread', 'shadow_x', 'shadow_y', 'title_font_size', 'title_font_weight'
+		])
+		{
+			delete oNextConfig[sKey];
+		}
+		oEditor._emit(oNextConfig);
+	});
+	for (const oElement of oRoot.querySelectorAll('[data-entity]'))
+	{
+		oElement.hass = oEditor._oHass;
+		oElement.value = String(fnReadPath(oElement.dataset.entity) || '');
+		oElement.includeDomains = ['sensor', 'number', 'input_number'];
+		oElement.allowCustomEntity = true;
+		oElement.addEventListener('value-changed', oEvent =>
+		{
+			oEvent.stopPropagation();
+			const sEntityId = oEvent.detail?.value || '';
+			if (sEntityId !== fnReadPath(oElement.dataset.entity))
+			{
+				oEditor._change(oElement.dataset.entity, sEntityId);
+			}
+		});
+	}
+	oRoot.querySelector('[data-model]').addEventListener('change', oEvent =>
+	{
+		const oNextConfig = cloneValue(oEditor._oRawConfig);
+		const sModelValue = oEvent.target.value;
+		oNextConfig.curve = { ...oConfig.curve, mode: sModelValue === 'manual' || sModelValue === 'sensor' ? sModelValue : 'calculated' };
+		if (oNextConfig.curve.mode === 'calculated')
+		{
+			oNextConfig.curve.model = sModelValue;
+		}
+		oEditor._emit(oNextConfig);
+	});
+	for (const oElement of oRoot.querySelectorAll('[data-point-x],[data-point-y]'))
+	{
+		oElement.addEventListener('change', () =>
+		{
+			const iIndex = Number(oElement.dataset.pointX ?? oElement.dataset.pointY);
+			const oPoint = aPoints[iIndex];
+			const dNumber = parseFiniteNumber(oElement.value);
+			if (oElement.dataset.pointX !== undefined)
+			{
+				if (dNumber === null || aPoints.some((oOtherPoint, iOtherIndex) => iOtherIndex !== iIndex && parseFiniteNumber(oOtherPoint.outdoor) === dNumber))
+				{
+					oEditor._render();
+					return;
+				}
+				oPoint.outdoor = dNumber;
+			}
+			else
+			{
+				oPoint.flow = dNumber ?? oElement.value.trim();
+			}
+			oEditor._setPoints(aPoints);
+		});
+	}
+	for (const oElement of oRoot.querySelectorAll('[data-remove]'))
+	{
+		oElement.addEventListener('click', () =>
+		{
+			aPoints.splice(Number(oElement.dataset.remove), 1);
+			oEditor._setPoints(aPoints);
+		});
+	}
+	oRoot.querySelector('[data-add]')?.addEventListener('click', () =>
+	{
+		let dOutdoor = 20;
+		while (aPoints.some(oPoint => parseFiniteNumber(oPoint.outdoor) === dOutdoor))
+		{
+			dOutdoor -= 10;
+		}
+		aPoints.push({ outdoor: dOutdoor, flow: oConfig.curve.mode === 'sensor' ? '' : 30 });
+		oEditor._setPoints(aPoints);
+	});
+	oEditor._bRendered = true;
+}
+
+/*
+ * editor-view.js
+ * Assembly of configuration sections and editor markup.
+ * Built into ha-heating-curve-monitor-card.js; see docs/ARCHITECTURE.md.
+ */
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+// Function:     renderEditor
+// Date:         2026-12-22
+// Return Value: void
+// Comments:     Render configuration sections and bind the local editor events.
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+function renderEditor(oEditor)
+{
+	if (!oEditor.isConnected)
+	{
+		return;
+	}
+	const oConfig = config(oEditor._oRawConfig);
+	const sLanguage = getLanguage(oEditor._oHass, oConfig);
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     fnTranslate
+	// Date:         2026-12-22
+	// Return Value: string
+	// Comments:     Translate messages in the current editor language.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	const fnTranslate = sMessage => translate(sLanguage, sMessage);
+	oEditor._sLanguage = sLanguage;
+	const oRoot = oEditor.shadowRoot;
+	const { fnReadPath, fnAttribute, fnField, fnText, fnNumber, fnOptionalNumber, fnCheckbox, fnSelect, fnColor, fnLineFields, fnSection, fnEntity, fnParameter, fnPointSection } = createEditorFields(oEditor, oConfig, fnTranslate);
+	const sModelValue = oConfig.curve.mode === 'calculated' ? oConfig.curve.model : oConfig.curve.mode;
+	const sModelPicker = fnField('Berechnungsmodell', `<select data-model>${[
+		['viessmann', 'Viessmann (Näherung)'], ['linear', 'Linear (Universal)'], ['manual', 'Manuelle Stützpunkte'], ['sensor', 'Sensorbasierte Stützpunkte']
+	].map(([sOptionValue, sOptionLabel]) => `<option value="${sOptionValue}" ${sOptionValue === sModelValue ? 'selected' : ''}>${escapeHtml(fnTranslate(sOptionLabel))}</option>`).join('')}</select>`);
+	const aPoints = Array.isArray(oConfig.curve.points) ? oConfig.curve.points.map(oPoint => ({ outdoor: oPoint?.outdoor, flow: oPoint?.flow })) : Object.entries(oConfig.curve.points || {}).map(([vOutdoor, vFlow]) => ({ outdoor: vOutdoor, flow: vFlow }));
+	aPoints.sort((oFirstPoint, oSecondPoint) => Number(oSecondPoint.outdoor) - Number(oFirstPoint.outdoor));
+	// Each row edits an outdoor anchor and a fixed flow value or entity reference.
+	const sPointRows = aPoints.map((oPoint, iIndex) => [
+		'<div class="point-row">',
+		`<input aria-label="${fnAttribute(fnTranslate('Außentemperatur'))}" data-point-x="${iIndex}" ` +
+			`type="number" step="0.1" value="${fnAttribute(oPoint.outdoor)}"/>`,
+		`<input aria-label="${fnAttribute(fnTranslate('Vorlauftemperatur'))}" data-point-y="${iIndex}" ` +
+			`type="text" autocomplete="off" list="entity-list" value="${fnAttribute(oPoint.flow)}"/>`,
+		`<button type="button" data-remove="${iIndex}" aria-label="${fnAttribute(fnTranslate('Entfernen'))}">×</button>`,
+		'</div>'
+	].join('')).join('');
+	const sPointsMarkup = [
+		'<div class="point-editor">',
+		`<small>${escapeHtml(fnTranslate('Stützpunkte (Außen °C → Vorlauf °C oder Entität)'))}</small>`,
+		sPointRows,
+		`<button type="button" data-add>＋ ${escapeHtml(fnTranslate('Stützpunkt hinzufügen'))}</button>`,
+		`<small>${escapeHtml(fnTranslate('Neue Stützpunkte müssen unterschiedliche Außentemperaturen besitzen.'))}</small>`,
+		'</div>'
+	].join('');
+	const sGeneralSection = fnSection('general', 'Allgemein', [
+		fnText('title', 'Titel'),
+		fnSelect('language', 'Sprache', [
+			['auto', 'Automatisch'], ['de', 'Deutsch'], ['en', 'English'], ['fr', 'Français'], ['es', 'Español'], ['it', 'Italiano']
+		]),
+		fnSelect('theme', 'Theme', [['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']]),
+		fnSelect('unit', 'Einheit', [['auto', 'Automatisch'], ['C', '°C'], ['F', '°F']]),
+		fnNumber('height', 'Diagrammhöhe (px)', 180, 800, 10),
+		fnCheckbox('show_title', 'Titel anzeigen'),
+		fnNumber('title_font_size', 'Schriftgröße Titel (px)', 12, 30, 1),
+		fnSelect('title_font_weight', 'Schriftgewicht Titel', [['400', 'Normal'], ['500', 'Mittel'], ['700', 'Fett']]),
+		fnCheckbox('show_flow_values', 'Soll- und Ist-Vorlauf anzeigen'),
+		fnCheckbox('show_summary', 'Außen und Abweichung anzeigen'),
+		fnCheckbox('show_parameters', 'Heizparameter anzeigen')
+	].join(''));
+	const sEntitiesSection = fnSection('entities', 'Entitäten und Berechnung', [
+		fnEntity('outdoor_temperature', 'Außentemperatur'),
+		fnEntity('flow_temperature', 'Vorlauf Ist'),
+		sModelPicker,
+		oConfig.curve.mode === 'calculated' ? [
+			`<small class="full">${escapeHtml(fnTranslate('Entität hat Vorrang. Ein eingetragener Festwert wird bei fehlender oder ungültiger Entität als Ersatz verwendet. Ohne Ersatzwert wird keine falsche Kennlinie angezeigt.'))}</small>`,
+			fnParameter('slope', 'Neigung', 0, 10, .01),
+			fnParameter('level', 'Niveau', -100, 100, .1),
+			fnParameter('room_target', 'Raum-Soll', -50, 100, .1)
+		].join('') : sPointsMarkup
+	].join(''));
+	const sAxesSection = fnSection('axes', 'Achsen', [
+		fnNumber('axes.outdoor_min', 'Außen Minimum (°C)', -150, 149, 1),
+		fnNumber('axes.outdoor_max', 'Außen Maximum (°C)', -149, 150, 1),
+		fnCheckbox('axes.reverse', 'Kalt rechts'),
+		fnNumber('axes.x_step', 'X-Rasterabstand', .1, 100, .5),
+		fnNumber('axes.y_step', 'Y-Rasterabstand', .1, 100, .5),
+		fnCheckbox('axes.flow_auto', 'Automatische Y-Skalierung'),
+		fnNumber('axes.flow_min', 'Vorlauf Minimum (°C)', -100, 299, 1),
+		fnNumber('axes.flow_max', 'Vorlauf Maximum (°C)', -99, 300, 1),
+		fnCheckbox('axes.show_titles', 'Achsentitel anzeigen'),
+		fnColor('axes.text_color', 'Achsenfarbe', 'axis')
+	].join(''));
+	const sCurveSection = fnSection('curve', 'Aktive Kennlinie', [
+		fnLineFields('curve', 'curve'),
+		fnNumber('curve.point_size', 'Punktgröße', 1, 16, .5),
+		fnCheckbox('show_curve_points', 'Stützpunkte anzeigen'),
+		fnCheckbox('show_curve_values', 'Temperaturbeschriftungen anzeigen')
+	].join(''));
+	const sFamilySection = fnSection('family', 'Kennlinienfeld', [
+		(oConfig.curve.mode === 'calculated' ? '' : `<small class="full">${escapeHtml(fnTranslate('Kennlinienfeld nur für berechnete Modelle.'))}</small>`),
+		fnCheckbox('background_curves.enabled', 'Anzeigen'),
+		fnNumber('background_curves.above', 'Kurven oberhalb', 0, 5),
+		fnNumber('background_curves.below', 'Kurven unterhalb', 0, 5),
+		fnNumber('background_curves.step', 'Schrittweite der Neigung', .01, 2, .05),
+		fnLineFields('background_curves', 'family'),
+		fnNumber('background_curves.opacity', 'Deckkraft (%)', 0, 100, 1, 100),
+		fnCheckbox('background_curves.show_labels', 'Neigung am Diagrammrand beschriften'),
+		fnNumber('background_curves.label_opacity', 'Beschriftungsdeckkraft (%)', 0, 100, 1, 100)
+	].join(''));
+	const sGridSection = fnSection('grid', 'Gitter', [
+		fnCheckbox('grid.enabled', 'Anzeigen'),
+		fnCheckbox('grid.horizontal', 'Horizontal'),
+		fnCheckbox('grid.vertical', 'Vertikal'),
+		fnLineFields('grid', 'grid'),
+		fnNumber('grid.opacity', 'Deckkraft (%)', 0, 100, 1, 100)
+	].join(''));
+	const sTargetSection = fnPointSection('target', 'Sollpunkt');
+	const sActualSection = fnPointSection('actual', 'Istpunkt');
+	const sLimitsSection = fnSection('limits', 'Vorlaufgrenzen', [
+		fnCheckbox('limits.enabled', 'Anzeigen'),
+		fnText('limits.min', 'Minimum', { ref: true }),
+		fnText('limits.max', 'Maximum', { ref: true }),
+		fnLineFields('limits', 'limit')
+	].join(''));
+	const sAppearanceSection = fnSection('appearance', 'Hintergrund und Rahmen', [
+		fnColor('background_color', 'Hintergrundfarbe', 'background'),
+		fnNumber('background_opacity', 'Hintergrunddeckkraft (%)', 0, 100),
+		fnColor('border_color', 'Rahmenfarbe', 'border'),
+		fnNumber('border_opacity', 'Rahmendeckkraft (%)', 0, 100),
+		fnNumber('border_width', 'Rahmenstärke', 0, 8, .5),
+		fnNumber('border_radius', 'Eckenradius', 0, 50),
+		fnCheckbox('show_shadow', 'Schatten anzeigen'),
+		fnColor('shadow_color', 'Schattenfarbe', 'shadow'),
+		fnOptionalNumber('shadow_opacity', 'Schattendeckkraft (%)', 0, 100, 1, 'Leer = automatisch'),
+		fnNumber('shadow_blur', 'Schattenunschärfe (px)', 0, 40, 1),
+		fnNumber('shadow_spread', 'Schattenausdehnung (px)', -10, 20, 1),
+		fnNumber('shadow_x', 'Schatten X (px)', -20, 20, 1),
+		fnNumber('shadow_y', 'Schatten Y (px)', -20, 20, 1),
+		`<button type="button" data-all-colors>${escapeHtml(fnTranslate('Standardfarben'))}</button><button type="button" data-reset-style>${escapeHtml(fnTranslate('Standard-Kartenstil'))}</button>`
+	].join(''));
+	const sLiveSection = fnSection('live', 'Live-Verhalten', [
+		fnCheckbox('animation', 'Punktanimation'),
+		fnNumber('animation_ms', 'Animationsdauer (ms)', 0, 2000, 50),
+		fnNumber('refresh_interval', 'Zusätzliche Aktualisierung (s, 0 = aus)', 0, 3600, 1)
+	].join(''));
+	oRoot.innerHTML = `<style>${EDITOR_CSS}</style>
+      <p class="hint">${escapeHtml(fnTranslate('Aktuelle Werte werden nur gelesen. Festwerte und Achsgrenzen sind in °C bzw. K.'))}</p>
+      <datalist id="entity-list">${Object.keys(oEditor._oHass?.states || {}).filter(sEntityId => /^(sensor|number|input_number|climate)\./.test(sEntityId)).map(sEntityId => `<option value="${fnAttribute(sEntityId)}"></option>`).join('')}</datalist>
+      ${sGeneralSection}
+      ${sEntitiesSection}
+      ${sAxesSection}
+      ${sCurveSection}
+      ${sFamilySection}
+      ${sGridSection}
+      ${sTargetSection}${sActualSection}
+      ${sLimitsSection}
+      ${sAppearanceSection}
+      ${sLiveSection}`;
+	bindEditorEvents(oEditor, oRoot, oConfig, fnReadPath, aPoints);
+}
+
+/*
+ * editor.js
+ * Home Assistant visual configuration editor lifecycle.
+ * Built into ha-heating-curve-monitor-card.js; see docs/ARCHITECTURE.md.
+ */
+
+class HeatingCurveMonitorEditor extends HTMLElement
+{
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     HeatingCurveMonitorEditor.constructor
+	// Date:         2026-12-22
+	// Return Value: void
+	// Comments:     Initialize editor state and the shadow DOM.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	constructor()
+	{
+		super();
+		this.attachShadow({ mode: 'open' });
+		this._oRawConfig = { type: `custom:${TYPE}` };
+		this._oHass = null;
+		this._oOpenSections = new Set(['general', 'entities']);
+		this._bRendered = false;
+		this._sLanguage = '';
+		this._sEntitySignature = '';
+		this._sThemeSignature = '';
+		this._bInternal = false;
+	}
+
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     HeatingCurveMonitorEditor.connectedCallback
+	// Date:         2026-12-22
+	// Return Value: void
+	// Comments:     Render the visual editor after attachment.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	connectedCallback()
+	{
+		this._render();
+	}
+
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     HeatingCurveMonitorEditor.setConfig
+	// Date:         2026-12-22
+	// Return Value: void
+	// Comments:     Apply incoming configuration unless the rendered data is already identical.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	setConfig(oInput)
+	{
+		//+++++++++++++++++++++++
+		// Local variables
+		//+++++++++++++++++++++++
+		const oNextConfig = normalizeParameterInputs(cloneValue(oInput || {}));
+		if (JSON.stringify(oNextConfig) === JSON.stringify(this._oRawConfig) && this._bRendered)
+		{
+			return;
+		}
+		this._oRawConfig = oNextConfig;
+		this._render();
+	}
+
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     HeatingCurveMonitorEditor.hass
+	// Date:         2026-12-22
+	// Return Value: void
+	// Comments:     Refresh entity choices and locale when needed; update native entity pickers.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	set hass(oHass)
+	{
+		this._oHass = oHass;
+		const oConfig = config(this._oRawConfig);
+		const sLanguage = getLanguage(oHass, oConfig);
+		const sEntitySignature = Object.keys(oHass?.states || {}).filter(sEntityId => /^(sensor|number|input_number|climate)\./.test(sEntityId)).join('|');
+		const sThemeSignature = String(oHass?.themes?.darkMode);
+		if (sLanguage !== this._sLanguage || sEntitySignature !== this._sEntitySignature || sThemeSignature !== this._sThemeSignature)
+		{
+			this._sEntitySignature = sEntitySignature;
+			this._sThemeSignature = sThemeSignature;
+			if (this.isConnected && !this.shadowRoot.activeElement)
+			{
+				this._render();
+			}
+		}
+		for (const oElement of this.shadowRoot.querySelectorAll('ha-entity-picker'))
+		{
+			oElement.hass = oHass;
+		}
+	}
+
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     HeatingCurveMonitorEditor._change
+	// Date:         2026-12-22
+	// Return Value: void
+	// Comments:     Update or remove a nested YAML field without mutating the original config.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	_change(sPath, vValue, bRemove = false)
+	{
+		//+++++++++++++++++++++++
+		// Local variables
+		//+++++++++++++++++++++++
+		const oNextConfig = normalizeParameterInputs(cloneValue(this._oRawConfig));
+		const aKeys = sPath.split('.');
+		let oTarget = oNextConfig;
+		for (const sKey of aKeys.slice(0, -1))
+		{
+			if (!isObject(oTarget[sKey]))
+			{
+				oTarget[sKey] = {};
+			}
+			oTarget = oTarget[sKey];
+		}
+		if (bRemove)
+		{
+			delete oTarget[aKeys.at(-1)];
+		}
+		else
+		{
+			oTarget[aKeys.at(-1)] = vValue;
+		}
+		this._emit(oNextConfig);
+	}
+
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     HeatingCurveMonitorEditor._emit
+	// Date:         2026-12-22
+	// Return Value: void
+	// Comments:     Store the edited configuration and emit the native HA config-changed event.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	_emit(oNextConfig)
+	{
+		oNextConfig.type = `custom:${TYPE}`;
+		this._oRawConfig = oNextConfig;
+		this._render();
+		this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: cloneValue(oNextConfig) }, bubbles: true, composed: true }));
+	}
+
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     HeatingCurveMonitorEditor._setPoints
+	// Date:         2026-12-22
+	// Return Value: void
+	// Comments:     Apply the edited point list while retaining the current curve mode.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	_setPoints(aPoints)
+	{
+		//+++++++++++++++++++++++
+		// Local variables
+		//+++++++++++++++++++++++
+		const oNextConfig = cloneValue(this._oRawConfig);
+		if (!isObject(oNextConfig.curve))
+		{
+			oNextConfig.curve = {};
+		}
+		oNextConfig.curve = { ...oNextConfig.curve, mode: config(oNextConfig).curve.mode, points: aPoints };
+		this._emit(oNextConfig);
+	}
+
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	// Function:     HeatingCurveMonitorEditor._render
+	// Date:         2026-12-22
+	// Return Value: void
+	// Comments:     Delegate rendering and event binding to the editor view module.
+	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+	_render()
+	{
+		renderEditor(this);
+	}
+}
+
+/*
+ * register.js
+ * Home Assistant element registration and card-picker metadata.
+ * Built into ha-heating-curve-monitor-card.js; see docs/ARCHITECTURE.md.
+ */
+
+if (!customElements.get(EDITOR))
+{
+	customElements.define(EDITOR, HeatingCurveMonitorEditor);
+}
+if (!customElements.get(TYPE))
+{
+	customElements.define(TYPE, HeatingCurveMonitorCard);
+}
+window.customCards = window.customCards || [];
+if (!window.customCards.some(oCardDefinition => oCardDefinition.type === TYPE))
+{
+	window.customCards.push({
+		type: TYPE, name: 'HA Heating Curve Monitor Card', description: 'Live heating curve, independent target and actual points, configurable curve family.', preview: true
+	});
+}
+console.info(`%c HA HEATING CURVE MONITOR CARD %c ${VERSION} `, 'background:#d93616;color:white;font-weight:bold;', 'background:#444;color:white;');
+
 })();

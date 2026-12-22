@@ -6,7 +6,7 @@ Eigenständige, lesende Dashboard-Karte für Home Assistant. Sie zeigt die Heizk
 
 ## Installation
 
-Nach Veröffentlichung das Repository in HACS als benutzerdefiniertes Dashboard-Repository hinzufügen, die Karte installieren und das Dashboard neu laden. Alternativ die JavaScript-Datei nach `/config/www/` kopieren und `/local/ha-heating-curve-monitor-card.js?v=1.4.0` als JavaScript-Modul unter Einstellungen → Dashboards → Ressourcen registrieren.
+Das Repository in HACS als benutzerdefiniertes Dashboard-Repository hinzufügen, die Karte installieren und das Dashboard neu laden. Alternativ die JavaScript-Datei nach `/config/www/` kopieren und `/local/ha-heating-curve-monitor-card.js?v=1.4.2` als JavaScript-Modul unter Einstellungen → Dashboards → Ressourcen registrieren.
 
 Im Dashboard eine neue Karte hinzufügen, nach **HA Heating Curve Monitor Card** suchen und im visuellen Editor die Entitäten wählen. Der YAML-Typ lautet `custom:ha-heating-curve-monitor-card`.
 
@@ -21,3 +21,5 @@ Die Karte ist rein lesend. Sie erstellt keine permanenten HA-Sensoren. Eine opti
 - [Ausführliche Konfiguration (EN)](configuration.md)
 - [Screenshot-Galerie](screenshots/README.md)
 - [YAML-Beispiele](../examples/)
+
+Version 1.4.2 strukturiert die Quellen neu und automatisiert den Build sowie die Veröffentlichung. Die vorhandenen Einstellungen und die fünf Sprachen bleiben erhalten.

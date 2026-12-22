@@ -1,4 +1,4 @@
-# Configuration reference — 1.4.0
+# Configuration reference — 1.4.2
 
 The visual editor is the recommended configuration method. YAML is optional and is documented here for advanced use. Start with one of the [examples](../examples/). The only registered card type is `custom:ha-heating-curve-monitor-card`.
 

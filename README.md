@@ -2,7 +2,7 @@
 
 A lightweight, customizable heating curve and operating-point monitor for Home Assistant.
 
-**Version 1.4.1:** maintenance release for the HACS submission; card behavior and configuration are unchanged from 1.4.0. The existing configuration reference and screenshots remain valid.
+**Version 1.4.2:** source-code and repository cleanup. The calculation models, card appearance and existing configuration are preserved. No migration is required. The readable source files are in [`src/`](src/); the single HACS asset is generated from them.
 
 **Visual configuration · No template helpers · No additional custom card dependencies · Read-only**
 
@@ -28,7 +28,7 @@ The card works with modern connected heating systems **and older boilers without
 
 ### HACS (custom repository)
 
-This repository is prepared for installation as a HACS Dashboard custom repository. It does not imply listing in the default HACS catalog.
+The card can be installed as a HACS Dashboard custom repository. Inclusion in the default catalog has been [requested](https://github.com/hacs/default/pull/17011) and is pending maintainer review.
 
 1. In HACS, open the menu for **Custom repositories**.
 2. Add the URL of this GitHub repository and select the **Dashboard** category (called Lovelace in some versions).
@@ -39,7 +39,7 @@ This repository is prepared for installation as a HACS Dashboard custom reposito
 
 1. Download `ha-heating-curve-monitor-card.js` from the repository or release.
 2. Copy it to the `www` directory of your Home Assistant configuration (usually `/config/www/`). If the directory is newly created, a one-time Home Assistant restart may be needed.
-3. In **Settings → Dashboards → Resources**, add `/local/ha-heating-curve-monitor-card.js?v=1.4.1` as a **JavaScript module**. The Resources menu may require advanced mode.
+3. In **Settings → Dashboards → Resources**, add `/local/ha-heating-curve-monitor-card.js?v=1.4.2` as a **JavaScript module**. The Resources menu may require advanced mode.
 4. Reload the browser and add the card. For YAML-based dashboards, use `type: custom:ha-heating-curve-monitor-card`.
 
 No edits to `configuration.yaml`, manually created template helpers, or separate custom integration are required for normal operation. Existing temperature entities must already be available in Home Assistant.
@@ -112,6 +112,10 @@ The current release is a standalone frontend card. Calculated values exist in th
 - [Deutsch: Kurzstart](docs/README.de.md)
 - [Changelog](CHANGELOG.md)
 - [Development and tests](tests/README.md)
+- [Architecture and heating curve mathematics](docs/ARCHITECTURE.md)
+- [Coding style](docs/CODING_STYLE.md)
+- [Contribution guide](CONTRIBUTING.md)
+- [Release procedure](docs/RELEASING.md)
 
 Please include your Home Assistant version, card version, selected model, anonymized configuration and relevant browser console errors when reporting an issue. Remove personal identifiers from logs and screenshots.
 
