@@ -4,7 +4,7 @@ A lightweight, customizable heating curve and operating-point monitor for Home A
 
 **Visual configuration · No template helpers · No additional custom card dependencies · Read-only**
 
-[Installation](#installation) · [Configuration](#how-to-configure) · [Screenshot gallery](docs/screenshots/README.md) · [Deutsch](docs/README.de.md) · [Releases](https://github.com/goto-one/ha-heating-curve-monitor-card/releases)
+[Installation](#installation) · [Configuration](#how-to-configure) · [Setup guide](docs/visual-configuration.md) · [YAML examples](examples/README.md) · [Screenshot gallery](docs/screenshots/README.md) · [Deutsch](docs/README.de.md) · [Releases](https://github.com/goto-one/ha-heating-curve-monitor-card/releases)
 
 | Light dashboard | Dark dashboard |
 | --- | --- |
@@ -52,23 +52,35 @@ No edits to `configuration.yaml`, manually created template helpers, or separate
 
 ## How to configure
 
-Select your outdoor and actual flow temperature entities. Choose a curve model and enter the heating parameters as fixed values or select their entities. All changes in the editor affect the card configuration only; the card never changes heating settings.
+**[Full illustrated setup guide (English)](docs/visual-configuration.md) · [Ausführliche Einrichtungsanleitung (Deutsch)](docs/visual-configuration.de.md)**
+
+The visual editor is the recommended method. No YAML is required. After installing, edit your dashboard, add **HA Heating Curve Monitor Card**, and follow these steps:
+
+1. Under **Entities and calculation**, select your outdoor-temperature entity and your measured flow-temperature entity.
+2. Select a reference model and enter the actual heating parameters or curve anchors. Live parameter entities are optional; fixed values are supported.
+3. Under **General**, enable both flow values and outdoor/deviation for a four-value summary. Leave the theme on automatic unless a specific palette is needed.
+4. Adjust the visible axes, curve family, grid and independent target/actual guides to your preference. Preview and save.
 
 ![Visual editor with live preview, captured before the compact version header was introduced](docs/screenshots/02-editor-general.webp)
 
-*The editor screenshot illustrates the configuration workflow. Since v1.4.3, the card name and installed version appear at the top of the editor.*
+*Since v1.4.3, the card name and installed version appear above the configuration sections.*
 
 | Model | Input |
 | --- | --- |
 | Viessmann (approximation) | Slope, level and room target; reproduces the displayed ViCare anchors for tested settings. |
 | Linear (universal) | Slope, level and room target; simple linear reference, not a manufacturer-specific algorithm. |
 | Manual points | User-defined outdoor/flow temperature pairs. |
-| Sensor points | Existing flow-temperature entities associated with outdoor-temperature anchors. |
+| Sensor points | Existing flow-reference entities associated with outdoor-temperature anchors. |
 
-The theoretical curve family is available for the two calculated models. See the [configuration reference](docs/configuration.md) for all options and [examples](examples/) for optional YAML configurations.
+| Entities and calculation | Curve family and active curve |
+| --- | --- |
+| ![Heating parameter entity and fallback selection](docs/screenshots/03-editor-entities.webp) | ![Reference curve styling and alternate slopes](docs/screenshots/06-editor-curve-family.webp) |
 
-<details>
-<summary>Optional YAML example — fixed-value linear model</summary>
+The [illustrated configuration guide](docs/visual-configuration.md) explains every editor section, including axes, operating points, grid, reference limits, colors, frame, shadow and animation. It also explains when a marker may be hidden, how fallbacks work and how to troubleshoot missing data. See the [complete YAML reference](docs/configuration.md) for all keys and defaults.
+
+### Copyable YAML example
+
+If you prefer YAML, choose **Show code editor** in the card configuration. Replace the two example entity IDs with your own and set the reference parameters to match your heating controller. This example only needs two temperature entities.
 
 ```yaml
 type: custom:ha-heating-curve-monitor-card
@@ -77,14 +89,15 @@ outdoor_temperature: sensor.outdoor_temperature
 flow_temperature: sensor.heating_flow_temperature
 curve:
   mode: calculated
-  model: linear
+  model: viessmann
   slope: 0.7
   level: 3
   room_target: 20
+show_flow_values: true
 show_summary: true
 ```
 
-</details>
+[Browse all six complete YAML configurations](examples/README.md): [fixed Viessmann](examples/viessmann-fixed.yaml), [live parameters](examples/viessmann-entities.yaml), [fully styled live setup](examples/viessmann-styled.yaml), [linear model](examples/linear-fixed.yaml), [manual anchors](examples/manual-points.yaml) and [sensor anchors](examples/sensor-points.yaml). All are dashboard card configurations, not additions to `configuration.yaml`. Fixed values and axis boundaries are in °C; level is in K. The displayed unit can be changed independently.
 
 ## Reading the diagram
 
@@ -119,7 +132,8 @@ The current release is a standalone frontend card. Calculated values exist in th
 Maintained source files are in [`src/`](src/). The standalone root JavaScript file is generated from these sources and is the asset installed by HACS. See the architecture and build documentation before editing it.
 
 - [Configuration reference](docs/configuration.md)
-- [Deutsch: Kurzstart](docs/README.de.md)
+- [Illustrated configuration guide](docs/visual-configuration.md)
+- [Deutsch: Startseite und Einrichtungsanleitung](docs/README.de.md)
 - [Changelog](CHANGELOG.md)
 - [Development and tests](tests/README.md)
 - [Architecture and heating curve mathematics](docs/ARCHITECTURE.md)

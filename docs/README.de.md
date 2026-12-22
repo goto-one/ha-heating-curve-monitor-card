@@ -1,4 +1,4 @@
-# HA Heating Curve Monitor Card – Kurzstart
+# HA Heating Curve Monitor Card – Installation und Einrichtung
 
 Eigenständige, lesende Dashboard-Karte für Home Assistant. Sie zeigt die Heizkennlinie, den theoretischen Vorlauf-Sollwert, den gemessenen Vorlauf und ein optionales Kennlinienfeld an. Keine zusätzlichen Template-Helfer, kein ApexCharts, kein Card-Mod und keine zusätzliche Integration erforderlich.
 
@@ -7,6 +7,8 @@ Eigenständige, lesende Dashboard-Karte für Home Assistant. Sie zeigt die Heizk
 | ![Heizkennlinie im hellen Home-Assistant-Dashboard](screenshots/12-heating-curve-live-light.webp) | ![Dieselbe Heizkennlinie im dunklen Home-Assistant-Dashboard](screenshots/13-heating-curve-live-dark.webp) |
 
 Echte Aufnahmen desselben Heizkreises mit identischen Live-Werten. Darstellung und Kontrast hängen vom Dashboard-Theme und den gewählten Kartenfarben ab.
+
+[Ausführliche bebilderte Einrichtungsanleitung](visual-configuration.de.md) · [YAML-Beispiele](../examples/README.md) · [English](../README.md)
 
 ## Installation
 
@@ -20,6 +22,42 @@ Alternativ die Datei `ha-heating-curve-monitor-card.js` aus den Assets des [aktu
 
 Im Dashboard eine neue Karte hinzufügen, nach **HA Heating Curve Monitor Card** suchen und im visuellen Editor die Entitäten wählen. Der YAML-Typ lautet `custom:ha-heating-curve-monitor-card`.
 
+## Karte einrichten
+
+1. Unter **Entitäten und Berechnung** die Außentemperatur und den gemessenen Vorlauf auswählen. Verwende die tatsächlichen Entitäts-IDs deiner Anlage.
+2. Viessmann (Näherung), Linear (Universal), manuelle oder sensorbasierte Stützpunkte auswählen. Bei berechneten Modellen Neigung, Niveau und Raum-Soll als Festwerte oder Entitäten eintragen.
+3. Unter **Allgemein** die Anzeige von Soll-/Ist-Vorlauf sowie Außen/Abweichung aktivieren, wenn du alle vier Messwerte sehen willst.
+4. Achsen, Kennlinienfeld, Soll-/Istpunkt, Gitter, Hintergrund und Rahmen nach Wunsch einstellen und die Vorschau prüfen. Speichern.
+
+![Allgemeine Einstellungen und Vorschau](screenshots/02-editor-general.webp)
+
+| Entitäten und Berechnung | Kennlinienfeld |
+| --- | --- |
+| ![Entitätsauswahl und Heizparameter](screenshots/03-editor-entities.webp) | ![Einstellungen der aktiven Linie und der alternativen Neigungen](screenshots/06-editor-curve-family.webp) |
+
+**[Vollständige bebilderte Schritt-für-Schritt-Anleitung auf Deutsch](visual-configuration.de.md)** – alle elf Editorbereiche, Erläuterungen zu den vier Modellen, Einheiten, Hilfslinien, Farben und Fehlerbehebung. Die Editorbilder stammen aus v1.4.0; ab v1.4.3 steht zusätzlich die installierte Versionsnummer oben rechts.
+
+### Beispiel-YAML zum Kopieren
+
+Im Karteneditor **Code-Editor anzeigen** wählen. Die beiden Beispiel-Entitäts-IDs ersetzen und die Referenzparameter an den eigenen Regler anpassen. Die angegebenen Werte sind illustrative Beispiele, keine Einstellempfehlung.
+
+```yaml
+type: custom:ha-heating-curve-monitor-card
+title: Heizkreis 1
+outdoor_temperature: sensor.outdoor_temperature
+flow_temperature: sensor.heating_flow_temperature
+curve:
+  mode: calculated
+  model: viessmann
+  slope: 0.7
+  level: 3
+  room_target: 20
+show_flow_values: true
+show_summary: true
+```
+
+[Sechs vollständige YAML-Beispiele](../examples/README.md), darunter eine [ausführliche Konfiguration mit Live-Parametern und Gestaltung](../examples/viessmann-styled.yaml). YAML ist optional und gehört in den Code-Editor der Karte, nicht in `configuration.yaml`.
+
 ## Funktionsweise
 
 Der gelbe Punkt verwendet die echte Außentemperatur und berechnet daraus den theoretischen Vorlauf. Der blaue Punkt verwendet ausschließlich den gemessenen Vorlauf; seine horizontale Position entspricht der theoretisch zugehörigen Außentemperatur auf der aktiven Kennlinie. Beide Punkte sind voneinander unabhängig. Die Abweichung ist gemessener Vorlauf minus theoretischem Soll. Sie ist für sich genommen keine Störungsmeldung. In beiden Bildern ergeben 28,8 °C Ist und 34,9 °C Soll eine Abweichung von −6,1 K.
@@ -30,7 +68,8 @@ Die Karte ist rein lesend. Sie erstellt keine permanenten HA-Sensoren. Eine opti
 
 Für normale Nutzung empfiehlt sich das automatische Theme. Bei transparentem Hintergrund oder eigenen Farben auf ausreichenden Kontrast der Beschriftungen achten.
 
-- [Ausführliche Konfiguration (EN)](configuration.md)
+- [Bebilderte Konfiguration (DE)](visual-configuration.de.md)
+- [Alle YAML-Schlüssel und Standardwerte (EN)](configuration.md)
 - [Screenshot-Galerie](screenshots/README.md)
 - [YAML-Beispiele](../examples/)
 

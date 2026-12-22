@@ -1,6 +1,6 @@
 # Live Home Assistant screenshots
 
-Real screenshots from the author's Vitodens dashboard. Images are preserved in their original WebP format.
+Real screenshots from the author's Vitodens dashboard. Images are preserved in their original WebP format. For explanations of the controls shown in these images, see the [illustrated setup guide (EN)](../visual-configuration.md) or [bebilderte Einrichtungsanleitung (DE)](../visual-configuration.de.md).
 
 ## Light and dark dashboard comparison — 22 December 2026
 

@@ -1,0 +1,80 @@
+# Paste this single-card example into the dashboard card code editor.
+type: custom:ha-heating-curve-monitor-card
+title: Heating circuit 1
+language: auto
+theme: auto
+unit: C
+height: 290
+
+# Replace the example entity IDs with existing entities.
+outdoor_temperature: sensor.outdoor_temperature
+flow_temperature: sensor.heating_flow_temperature
+
+# Use live heating parameters with optional, explicit fallback values.
+curve:
+  mode: calculated
+  model: viessmann
+  slope_entity: number.heating_curve_slope
+  level_entity: number.heating_curve_level
+  room_target_entity: number.heating_room_target
+  slope: 0.7
+  level: 3
+  room_target: 20
+  stroke_width: 2.8
+
+# Four numerical values plus the heating parameters.
+show_flow_values: true
+show_summary: true
+show_parameters: true
+
+# Fixed plotting range only; not a heating-system constraint.
+axes:
+  outdoor_min: -30
+  outdoor_max: 20
+  reverse: true
+  flow_auto: false
+  flow_min: 0
+  flow_max: 80
+  x_step: 5
+  y_step: 10
+
+# Three lower and three higher alternative slopes. Opacity is 0 to 1.
+background_curves:
+  enabled: true
+  above: 3
+  below: 3
+  step: 0.2
+  opacity: 0.48
+  show_labels: true
+
+# Subtle grid: opacity is 0 to 1.
+grid:
+  enabled: true
+  horizontal: true
+  vertical: true
+  opacity: 0.08
+  line_style: dotted
+
+# Independently style both sets of operating-point guides.
+target:
+  enabled: true
+  horizontal: true
+  vertical: true
+  line_style: dashed
+actual:
+  enabled: true
+  horizontal: true
+  vertical: true
+  line_style: dotted
+
+# Transparent card and frame. These opacity values are percentages (0 to 100).
+background_opacity: 0
+border_opacity: 14
+border_width: 1
+border_radius: 14
+show_shadow: true
+
+# Display-only animation and refresh; no new boiler requests.
+animation: true
+animation_ms: 350
+refresh_interval: 60

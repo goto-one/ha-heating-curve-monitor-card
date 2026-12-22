@@ -1,6 +1,6 @@
 # Configuration reference — 1.4.3
 
-The visual editor is the recommended configuration method. YAML is optional and is documented here for advanced use. Start with one of the [examples](../examples/). The only registered card type is `custom:ha-heating-curve-monitor-card`.
+The visual editor is the recommended configuration method. YAML is optional and is documented here for advanced use. Start with the [illustrated visual guide (EN)](visual-configuration.md), [deutsche Anleitung](visual-configuration.de.md) or one of the [complete YAML examples](../examples/README.md). The only registered card type is `custom:ha-heating-curve-monitor-card`.
 
 ## General options
 
@@ -13,7 +13,7 @@ The visual editor is the recommended configuration method. YAML is optional and 
 | `height` | `290` | Chart height in pixels (180–800). |
 | `show_title` | `true` | Show the title. |
 | `title_font_size` | `16` | Title font size, 12–30 px. |
-| `title_font_weight` | `400` | 400, 500, 600 or 700. |
+| `title_font_weight` | `400` | 400, 500, 600 or 700 (the visual editor offers 400, 500 and 700). |
 | `outdoor_temperature` | Empty | Outdoor temperature entity. |
 | `flow_temperature` | Empty | Measured heating flow temperature entity. |
 | `show_flow_values` | `true` | Show target and actual flow temperatures. |
@@ -81,7 +81,7 @@ In `sensor` mode, replace the flow values with existing entity IDs. `points` als
 | `outdoor_max` | `20` | Maximum outdoor temperature, °C. |
 | `reverse` | `true` | Place colder outdoor temperatures on the right. |
 | `x_step` | `5` | Outdoor tick interval, °C. |
-| `flow_auto` | `true` | Automatic Y-axis range based on chart data. |
+| `flow_auto` | `true` | Automatic Y-axis range based on displayed curves and enabled reference limits. |
 | `flow_min` | `0` | Minimum/floor for flow axis, °C. |
 | `flow_max` | `80` | Maximum flow axis when automatic range is disabled, °C. |
 | `y_step` | `10` | Flow tick interval, °C. |
@@ -136,8 +136,8 @@ The target marker evaluates the curve at the real outdoor temperature. The actua
 | Key | Default | Description |
 | --- | --- | --- |
 | `enabled` | `false` | Show optional reference limits. |
-| `min` | Empty | Lower reference temperature, °C. |
-| `max` | Empty | Upper reference temperature, °C. |
+| `min` | Empty | Lower reference temperature in °C or a numeric temperature entity ID. |
+| `max` | Empty | Upper reference temperature in °C or a numeric temperature entity ID. |
 | `color` | Automatic | Reference line color. |
 | `stroke_width` | `1` | Line width in px. |
 | `line_style` | `dashed` | Line style. |

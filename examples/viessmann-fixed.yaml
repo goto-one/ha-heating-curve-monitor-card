@@ -1,0 +1,14 @@
+# Replace both example entity IDs with your own numerical temperature entities.
+# Reference values are examples; match the settings of your heating controller.
+type: custom:ha-heating-curve-monitor-card
+title: Heating circuit 1
+outdoor_temperature: sensor.outdoor_temperature
+flow_temperature: sensor.heating_flow_temperature
+curve:
+  mode: calculated
+  model: viessmann
+  slope: 0.7
+  level: 3         # K
+  room_target: 20  # degrees Celsius
+show_flow_values: true
+show_summary: true
