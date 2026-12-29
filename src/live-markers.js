@@ -132,7 +132,7 @@ function updateReadouts(oCard, oModel, oConfig, sLanguage, sUnit, oColors, dOutd
 	//+++++++++++++++++++++++
 	// Local variables
 	//+++++++++++++++++++++++
-	const fnValueBlock = (sMessage, sDisplayValue, sColor = '', bLive = false, sTooltip = '') => `<div class="value${bLive ? ' live' : ''}" ${sTooltip ? `title="${escapeHtml(sTooltip)}"` : ''}><small ${bLive && sColor ? `style="color:${sColor}"` : ''}>${escapeHtml(translate(sLanguage, sMessage))}</small><strong ${sColor ? `style="color:${sColor}"` : ''}>${escapeHtml(sDisplayValue)}</strong></div>`;
+	const fnValueBlock = (sMessage, sDisplayValue, sColor = '', bLive = false, sTooltip = '') => `<div class="value${bLive ? ' live' : ''}" ${sTooltip ? `title="${escapeHtml(sTooltip)}"` : ''}><small ${bLive && sColor ? `style="color:${sColor}"` : ''}>${escapeHtml(sMessage)}</small><strong ${sColor ? `style="color:${sColor}"` : ''}>${escapeHtml(sDisplayValue)}</strong></div>`;
 	//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 	// Function:     fnSetBlock
 	// Date:         2026-12-22
@@ -154,26 +154,26 @@ function updateReadouts(oCard, oModel, oConfig, sLanguage, sUnit, oColors, dOutd
 	const aSummary = [];
 	if (oConfig.show_summary)
 	{
-		aSummary.push(fnValueBlock('Außentemperatur', displayTemperature(dOutdoor, sUnit, sLanguage)));
+		aSummary.push(fnValueBlock(translate(sLanguage, 'Außentemperatur'), displayTemperature(dOutdoor, sUnit, sLanguage)));
 	}
 	if (oConfig.show_flow_values)
 	{
-		aSummary.push(fnValueBlock('Vorlauf Soll', displayTemperature(dTargetFlow, sUnit, sLanguage),
+		aSummary.push(fnValueBlock(translate(sLanguage, 'Vorlauf Soll'), displayTemperature(dTargetFlow, sUnit, sLanguage),
 			oColors.target, true, translate(sLanguage, 'Vorlauf Soll (Kennlinie)')));
-		aSummary.push(fnValueBlock('Vorlauf Ist', displayTemperature(dActualFlow, sUnit, sLanguage),
+		aSummary.push(fnValueBlock(translate(sLanguage, 'Vorlauf Ist'), displayTemperature(dActualFlow, sUnit, sLanguage),
 			oColors.actual, true));
 	}
 	if (oConfig.show_summary)
 	{
 		const dDeviation = dActualFlow === null || dTargetFlow === null ? null : dActualFlow - dTargetFlow;
-		aSummary.push(fnValueBlock('Abweichung', displayDelta(dDeviation, sUnit, sLanguage)));
+		aSummary.push(fnValueBlock(translate(sLanguage, 'Abweichung'), displayDelta(dDeviation, sUnit, sLanguage)));
 	}
 	fnSetBlock('.summary', oConfig.show_summary || oConfig.show_flow_values, aSummary.join(''));
 	const bHasParameters = oModel?.slope !== undefined;
 	const sParameters = bHasParameters ? [
-		fnValueBlock('Neigung', formatTick(oModel.slope, sLanguage), oColors.curve),
-		fnValueBlock('Niveau', displayDelta(oModel.level, sUnit, sLanguage)),
-		fnValueBlock('Raum-Soll', displayTemperature(oModel.room, sUnit, sLanguage))
+		fnValueBlock(translate(sLanguage, 'Neigung'), formatTick(oModel.slope, sLanguage), oColors.curve),
+		fnValueBlock(translate(sLanguage, 'Niveau'), displayDelta(oModel.level, sUnit, sLanguage)),
+		fnValueBlock(translate(sLanguage, 'Raum-Soll'), displayTemperature(oModel.room, sUnit, sLanguage))
 	].join('') : '';
 	fnSetBlock('.parameters', oConfig.show_parameters && bHasParameters, sParameters);
 	const oNote = oCard.shadowRoot.querySelector('.note');
@@ -241,8 +241,8 @@ function updateLiveChart(oCard, oModel, oConfig, sLanguage, sUnit, oColors, dOut
 	}
 	if (oModel?.fallbacks?.length)
 	{
-		const oParameterNames = { slope: 'Neigung', level: 'Niveau', room_target: 'Raum-Soll' };
-		aNotes.push(`${translate(sLanguage, 'Ersatzwert aktiv')} (${translate(sLanguage, 'Entität fehlt oder ist ungültig')}): ${oModel.fallbacks.map(sKey => translate(sLanguage, oParameterNames[sKey])).join(', ')}`);
+		const oParameterNames = { slope: translate(sLanguage, 'Neigung'), level: translate(sLanguage, 'Niveau'), room_target: translate(sLanguage, 'Raum-Soll') };
+		aNotes.push(`${translate(sLanguage, 'Ersatzwert aktiv')} (${translate(sLanguage, 'Entität fehlt oder ist ungültig')}): ${oModel.fallbacks.map(sKey => oParameterNames[sKey]).join(', ')}`);
 	}
 	const oTargetCircle = oSvg.querySelector('#target-marker circle');
 	const oActualCircle = oSvg.querySelector('#actual-marker circle');

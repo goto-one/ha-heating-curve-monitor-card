@@ -24,3 +24,5 @@ function exampleDifference(dActual, dTarget)
 ```
 
 Keep calculations independent of the DOM. Preserve behavior with tests before changing implementation. Use UTF-8 and LF line endings (`.editorconfig` and `.gitattributes`). JSON/YAML use two spaces, Python uses four spaces.
+
+Use literal German source keys at translation call sites (`translate(sLanguage, '…')` or `fnTranslate('…')`). Localize finite option lists and map values before passing them to helpers; do not construct message keys dynamically. Add each new key to all five language dictionaries and run the translation tests.

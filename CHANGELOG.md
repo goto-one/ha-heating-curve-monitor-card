@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.4.4
+
+Translation coverage fix and HACS catalog documentation.
+
+- Add 23 missing message keys to all five supported languages (German, English, French, Spanish and Italian); remove one obsolete summary label.
+- Translate labels at their concrete call sites, including option lists and fallback parameter names.
+- Validate literal source keys against every language during the build; reject unresolved dynamic keys and missing or blank entries.
+- Run translation regression tests on normal CI and tagged releases; verify the reviewer examples in the browser in all five languages.
+- Update English and German installation instructions for the official HACS catalog.
+
+Thanks to Frenck (@frenck) for identifying the missing translations and the validation gap during the HACS review in [#17011](https://github.com/hacs/default/pull/17011).
+
+Heating curve calculations, configuration keys and defaults are unchanged. No migration or additional dependencies required.
+
 ## 1.4.3
 
 Visual editor polish.

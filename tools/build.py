@@ -7,6 +7,7 @@ from argparse import ArgumentParser
 from pathlib import Path
 import json
 import re
+from translation_keys import validate_coverage
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / 'src'
@@ -37,14 +38,17 @@ def validate_translations():
     translations = json.loads(read(SRC / 'translations.json'))
     if not isinstance(translations, dict) or not translations.get('de'):
         raise ValueError('Missing German source messages')
+    if set(translations) != {'de', 'en', 'fr', 'es', 'it'}:
+        raise ValueError('Translation languages must match the five supported editor options')
     keys = set(translations['de'])
     for language, messages in translations.items():
         if set(messages) != keys:
             raise ValueError(f'{language}: translation keys differ from German')
-        if not all(isinstance(value, str) and value for value in messages.values()):
+        if not all(isinstance(value, str) and value.strip() for value in messages.values()):
             raise ValueError(f'{language}: missing or invalid translation')
     if any(key != value for key, value in translations['de'].items()):
         raise ValueError('German source messages must preserve their original keys')
+    validate_coverage(translations, SRC)
     return translations
 
 
@@ -80,7 +84,8 @@ def main():
     else:
         OUTPUT.write_bytes(expected)
         print(f'Built {OUTPUT.name} v{version()} ({len(expected)} bytes)')
-    print(f'{len(validate_translations())} languages, {len(validate_translations()["de"])} messages each')
+    translations = validate_translations()
+    print(f'{len(translations)} languages, {len(translations["de"])} messages each; source coverage verified')
 
 
 if __name__ == '__main__':

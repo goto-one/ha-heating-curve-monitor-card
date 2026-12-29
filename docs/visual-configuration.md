@@ -2,7 +2,7 @@
 
 [Deutsch](visual-configuration.de.md) · [Project README](../README.md) · [YAML reference](configuration.md) · [Example files](../examples/)
 
-This guide describes the v1.4.3 visual editor. YAML is optional. Most editor screenshots were captured in a real Home Assistant dashboard using v1.4.0; the configuration sections remain applicable. Since v1.4.3, the card name and installed version appear at the top of the editor. The shown temperatures and styles are examples, not recommendations for changing your heating system.
+This guide describes the v1.4.4 visual editor. YAML is optional. Most editor screenshots were captured in a real Home Assistant dashboard using v1.4.0; the configuration sections remain applicable. Since v1.4.3, the card name and installed version appear at the top of the editor. The shown temperatures and styles are examples, not recommendations for changing your heating system.
 
 ## 1. Requirements and adding the card
 

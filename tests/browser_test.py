@@ -1,5 +1,6 @@
 from pathlib import Path
 import os
+import json
 import re
 import shutil
 from playwright.sync_api import sync_playwright
@@ -147,6 +148,63 @@ with sync_playwright() as p:
     page.evaluate("""() => {testCard.hass={...testHass,states:{...testHass.states,'sensor.demo_flow':{state:'unavailable'}}}}""");page.wait_for_timeout(200);check(data()['actual']=='hidden' and 'unavailable' in data()['note'],'Unavailable sensor handling')
     page.set_viewport_size({'width':390,'height':900});page.wait_for_timeout(350);check(page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'),'Responsive mobile width');page.screenshot(path=str(artifacts/'heating_curve_monitor_140_mobile.png'))
     check(editor_header_fits(), 'Editor header fits mobile layout')
+    # Exercise every key added by the HACS review in the actual rendered DOM.
+    translations = json.loads((root/'src'/'translations.json').read_text(encoding='utf-8'))
+    page.set_viewport_size({'width':1150,'height':1000})
+    for language, messages in translations.items():
+        page.evaluate("""language => {
+            const config = {language, title:'', show_summary:true, show_flow_values:true,
+                show_parameters:true, outdoor_temperature:'sensor.demo_outdoor',
+                flow_temperature:'sensor.demo_flow', curve:{mode:'calculated',model:'viessmann',
+                slope:.7,level:4,room_target:20,slope_entity:'number.demo_slope',
+                level_entity:'number.demo_level',room_target_entity:'number.demo_room'}};
+            const hass = {...testHass, states:{...testHass.states}};
+            for (const id of ['number.demo_slope','number.demo_level','number.demo_room'])
+                hass.states[id] = {state:'unavailable'};
+            testCard.setConfig(config); testEditor.setConfig(config);
+            testCard.hass=hass; testEditor.hass=hass;
+        }""", language)
+        page.wait_for_timeout(200)
+        rendered = page.evaluate("""() => {
+            const card=testCard.shadowRoot, editor=testEditor.shadowRoot;
+            return {labels:[...card.querySelectorAll('.summary small,.parameters small')].map(e=>e.textContent),
+                note:card.querySelector('.note').textContent,
+                editor:[...editor.querySelectorAll('span,option,small,summary,strong,button')].map(e=>e.textContent.trim()),
+                placeholders:[...editor.querySelectorAll('input[placeholder]')].map(e=>e.placeholder)};
+        }""")
+        check(messages['Vorlauf Soll'] in rendered['labels'] and messages['Vorlauf Ist'] in rendered['labels'],
+              f'{language}: target and actual flow labels')
+        check(all(messages[key] in rendered['note'] for key in ['Ersatzwert aktiv','Entität fehlt oder ist ungültig','Neigung','Niveau','Raum-Soll']),
+              f'{language}: fallback notice and all parameter names')
+        new_editor_keys = ['Schriftgröße Titel (px)', 'Schriftgewicht Titel', 'Normal', 'Mittel', 'Fett',
+            'Soll- und Ist-Vorlauf anzeigen', 'Außen und Abweichung anzeigen',
+            'Entität hat Vorrang. Ein eingetragener Festwert wird bei fehlender oder ungültiger Entität als Ersatz verwendet. Ohne Ersatzwert wird keine falsche Kennlinie angezeigt.',
+            'Entität (optional)', 'Festwert / Ersatzwert', 'Beschriftungsdeckkraft (%)',
+            'Schattenfarbe', 'Schattendeckkraft (%)', 'Schattenunschärfe (px)',
+            'Schattenausdehnung (px)', 'Schatten X (px)', 'Schatten Y (px)', 'Standard-Kartenstil', 'Berechnungsmodell']
+        missing = [key for key in new_editor_keys if messages[key] not in rendered['editor']]
+        check(not missing, f'{language}: editor labels, options and help text (missing: {missing})')
+        check(all(messages[key] in rendered['placeholders'] for key in ['Leer = kein Ersatzwert','Leer = automatisch']),
+              f'{language}: optional-field placeholders')
+        if language == 'en':
+            check('Target flow' in rendered['labels'] and 'Fallback value active' in rendered['note']
+                and 'Fixed / fallback value' in rendered['editor'] and 'Title font size (px)' in rendered['editor'],
+                'All four reviewer examples explicitly rendered in English')
+            page.locator('#card').screenshot(path=str(artifacts/'translation_fix_en_card.png'))
+            page.locator('ha-heating-curve-monitor-card-editor').screenshot(path=str(artifacts/'translation_fix_en_editor.png'))
+    # HA locale auto-selection and English fallback for unsupported languages.
+    for locale, expected in [('fr-FR','fr'),('es_ES','es'),('nl-NL','en')]:
+        page.evaluate("""locale => {
+            const config={...testEditor._oRawConfig,language:'auto'};
+            const hass={...testHass,language:locale,locale:{language:locale}};
+            testCard.setConfig(config); testEditor.setConfig(config);
+            testCard.hass=hass; testEditor.hass=hass;
+        }""", locale)
+        page.wait_for_timeout(200)
+        check(page.evaluate("""expected => [...testCard.shadowRoot.querySelectorAll('.summary small')]
+            .some(e=>e.textContent===expected) && [...testEditor.shadowRoot.querySelectorAll('span')]
+            .some(e=>e.textContent===expected)""", translations[expected]['Vorlauf Ist']),
+            f'Auto locale {locale} resolves to {expected}')
     check(not errors,'No browser runtime errors: '+str(errors))
     check(not network_requests, 'No HTTP(S) requests in the simulated dashboard: '+str(network_requests))
     print(f'{checks}/{checks} browser checks passed');browser.close()

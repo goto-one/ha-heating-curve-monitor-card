@@ -29,6 +29,7 @@ jobs:
         run: |
           python tools/build.py --check
           python tools/check_release.py "$GITHUB_REF_NAME"
+          python -m unittest discover -s tests -p test_translations.py
           node --check ha-heating-curve-monitor-card.js
           node --test tests/engine.test.cjs tests/reference.test.cjs
       - name: Run browser regression checks

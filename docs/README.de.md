@@ -12,13 +12,15 @@ Echte Aufnahmen desselben Heizkreises mit identischen Live-Werten. Darstellung u
 
 ## Installation
 
-1. In HACS die **Benutzerdefinierten Repositorys** öffnen.
-2. `https://github.com/goto-one/ha-heating-curve-monitor-card` mit der Kategorie **Dashboard** hinzufügen.
-3. Die Karte installieren und das Dashboard neu laden.
+Die Karte wurde in den [offiziellen HACS-Katalog](https://github.com/hacs/default/pull/17011) aufgenommen. Sobald der aktualisierte Katalog in deiner HACS-Installation verfügbar ist, wird kein benutzerdefiniertes Repository mehr benötigt.
 
-Die Aufnahme in den offiziellen HACS-Katalog wurde [beantragt](https://github.com/hacs/default/pull/17011). Bis zur Freigabe ist die Installation als benutzerdefiniertes Repository möglich.
+1. In HACS nach **HA Heating Curve Monitor Card** suchen.
+2. Die Dashboard-Karte öffnen und die aktuelle Version herunterladen.
+3. Das Dashboard neu laden.
 
-Alternativ die Datei `ha-heating-curve-monitor-card.js` aus den Assets des [aktuellen Releases](https://github.com/goto-one/ha-heating-curve-monitor-card/releases/latest) nach `/config/www/` kopieren und `/local/ha-heating-curve-monitor-card.js?v=1.4.3` als JavaScript-Modul unter Einstellungen → Dashboards → Ressourcen registrieren.
+Falls die Karte noch nicht in der Suche auftaucht, kann `https://github.com/goto-one/ha-heating-curve-monitor-card` vorübergehend unter **Benutzerdefinierte Repositorys** mit der Kategorie **Dashboard** hinzugefügt werden. Bestehende HACS-Installationen können wie gewohnt aktualisiert werden. Nur eine Ressourcenregistrierung pro Karte verwenden.
+
+Alternativ die Datei `ha-heating-curve-monitor-card.js` aus den Assets des [aktuellen Releases](https://github.com/goto-one/ha-heating-curve-monitor-card/releases/latest) nach `/config/www/` kopieren und `/local/ha-heating-curve-monitor-card.js?v=1.4.4` als JavaScript-Modul unter Einstellungen → Dashboards → Ressourcen registrieren.
 
 Im Dashboard eine neue Karte hinzufügen, nach **HA Heating Curve Monitor Card** suchen und im visuellen Editor die Entitäten wählen. Der YAML-Typ lautet `custom:ha-heating-curve-monitor-card`.
 
@@ -73,4 +75,4 @@ Für normale Nutzung empfiehlt sich das automatische Theme. Bei transparentem Hi
 - [Screenshot-Galerie](screenshots/README.md)
 - [YAML-Beispiele](../examples/)
 
-Version 1.4.3 zeigt den Kartennamen und die installierte Versionsnummer oben im visuellen Editor an. Der bisherige Hinweis entfällt. Festwerte und Achsgrenzen werden weiterhin in °C bzw. K konfiguriert. Berechnung, Darstellung der Dashboard-Karte, Einstellungen und fünf Sprachen bleiben unverändert.
+Version 1.4.4 ergänzt 23 fehlende Übersetzungsschlüssel in allen fünf Sprachen und prüft beim Build auch die im Quellcode verwendeten Schlüssel. Seit v1.4.3 stehen Kartenname und installierte Versionsnummer oben im visuellen Editor. Heizkennlinienberechnung, Konfiguration und Einheiten bleiben unverändert.

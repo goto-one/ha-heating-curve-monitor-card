@@ -2,7 +2,7 @@
 
 [English](visual-configuration.md) · [Deutsch: Startseite](README.de.md) · [YAML-Referenz (EN)](configuration.md) · [Beispieldateien](../examples/)
 
-Diese Anleitung beschreibt den visuellen Editor der Version 1.4.3. Du brauchst keine YAML-Kenntnisse, um die Karte einzurichten. Die meisten Bilder zeigen die ältere Version 1.4.0 aus einem echten Home-Assistant-Dashboard; die Einstellungsbereiche sind weiterhin gültig. Seit v1.4.3 steht die installierte Version oben rechts neben dem Kartennamen. Die gezeigten Messwerte und Farben sind Beispiele und keine empfohlenen Heizungsparameter.
+Diese Anleitung beschreibt den visuellen Editor der Version 1.4.4. Du brauchst keine YAML-Kenntnisse, um die Karte einzurichten. Die meisten Bilder zeigen die ältere Version 1.4.0 aus einem echten Home-Assistant-Dashboard; die Einstellungsbereiche sind weiterhin gültig. Seit v1.4.3 steht die installierte Version oben rechts neben dem Kartennamen. Die gezeigten Messwerte und Farben sind Beispiele und keine empfohlenen Heizungsparameter.
 
 ## 1. Voraussetzungen und Karte hinzufügen
 

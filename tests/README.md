@@ -5,6 +5,7 @@ The published JavaScript has no runtime dependencies. Python 3 builds it from so
 ```sh
 python tools/build.py
 python tools/build.py --check
+python -m unittest discover -s tests -p test_translations.py
 node --check ha-heating-curve-monitor-card.js
 node --test tests/engine.test.cjs tests/reference.test.cjs
 ```
@@ -24,3 +25,5 @@ A system Chromium executable is detected automatically. Set `CHROMIUM_PATH` to u
 Open `tests/demo.html` locally in a browser to explore simulated state changes. It does not connect to a real heating system.
 
 The 1.4.0 runtime was tested separately in a real Home Assistant dashboard. The ViCare reference tests cover rounded anchors at room target 20 °C, level +4 K and slopes 0.5, 0.7, 0.8 and 1.0; the author additionally confirmed the anchors at level +3 K in the running dashboard. That is not verification of the full internal control algorithm. The new refactored build should also be checked in real HA before considering it fully field-tested.
+
+The translation regression suite runs the actual build with deliberately missing messages (including a key removed from every language), missing languages, blank translations and new source calls. It also checks template interpolation, escaped strings, ignored comments and rejection of dynamic keys. Browser coverage exercises the corrected labels in all five languages and automatic locale selection.

@@ -2,7 +2,7 @@
 
 [Visual configuration guide (EN)](../docs/visual-configuration.md) · [Anleitung (DE)](../docs/visual-configuration.de.md) · [All YAML options](../docs/configuration.md)
 
-These are complete single-card configurations for v1.4.3, not `configuration.yaml` snippets. Open the card's code editor, paste one example and replace the example entity IDs with your own. Choose reference settings that match your heating system. The files are illustrative and do not write to the heating controller.
+These are complete single-card configurations for v1.4.4, not `configuration.yaml` snippets. Open the card's code editor, paste one example and replace the example entity IDs with your own. Choose reference settings that match your heating system. The files are illustrative and do not write to the heating controller.
 
 | File | Scenario | Required inputs |
 | --- | --- | --- |

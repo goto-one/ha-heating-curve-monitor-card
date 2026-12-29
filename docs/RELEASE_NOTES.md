@@ -1,13 +1,13 @@
-# HA Heating Curve Monitor Card v1.4.3
+# HA Heating Curve Monitor Card v1.4.4
 
-## Visual editor polish
+## Translation coverage fix
 
-- Compact editor header with the card name on the left and installed version on the right, matching the Fuel Price Monitor Card.
-- The version is taken from the runtime version constant, not a hard-coded editor label.
-- Removed the introductory read-only/units hint from the editor. Units remain documented in the configuration reference.
-- Retained all five languages, existing settings and calculation models.
-- Updated the README and screenshot gallery with matching real light and dark dashboard views and clearer installation guidance.
+- Add 23 missing message keys across all five supported languages, including the target flow tile, fallback notices, editor labels, option labels and placeholders.
+- Check the translation keys actually used in the JavaScript source during every build, including template interpolations, instead of only comparing language dictionaries.
+- Reject nonliteral translation calls, missing languages, and missing or blank messages. Add regression tests to CI and release validation.
+- Verify the corrected labels in the browser in German, English, French, Spanish and Italian.
+- Update installation documentation following acceptance into the official HACS catalog.
 
-No change to the heating curve calculations or dashboard appearance. No configuration migration or additional dependencies are required.
+Special thanks to Frenck (@frenck) for the constructive [HACS review](https://github.com/hacs/default/pull/17011) and for pointing out the gap in the previous translation check.
 
-Default HACS catalog inclusion is pending maintainer review.
+This is a maintenance release. Heating curve calculations, configuration keys, defaults and runtime dependencies remain unchanged. Existing installations can update through HACS without recreating their cards.
